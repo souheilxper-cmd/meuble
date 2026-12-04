@@ -1,11 +1,19 @@
 import { Eye, Star } from "lucide-react";
+import { toast } from "sonner";
 import { Link } from "@tanstack/react-router";
 import { Switch } from "@/components/ui/switch";
-import { CATEGORIES } from "@/data/products";
+import { CATEGORIES, type Product } from "@/data/products";
 import { useShop } from "@/store/shop";
 
 export function AdminShowcase() {
-  const { products, updateProduct } = useShop();
+  const { products, saveProduct } = useShop();
+  const setFeatured = async (product: Product, featured: boolean) => {
+    try {
+      await saveProduct({ ...product, featured }, false);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Mise à jour impossible.");
+    }
+  };
   const featuredCount = products.filter((product) => product.featured).length;
   return (
     <div className="space-y-6">
@@ -69,7 +77,7 @@ export function AdminShowcase() {
                     </div>
                     <Switch
                       checked={product.featured}
-                      onCheckedChange={(featured) => updateProduct({ ...product, featured })}
+                      onCheckedChange={(featured) => void setFeatured(product, featured)}
                       aria-label={`Afficher ${product.title} sur l'accueil`}
                     />
                   </div>

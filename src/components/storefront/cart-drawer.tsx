@@ -1,5 +1,5 @@
-import { useState, type FormEvent } from "react";
-import { ArrowRight, Check, Minus, Plus, ShoppingBag, Trash2 } from "lucide-react";
+import { useId, useRef, useState, type FormEvent } from "react";
+import { ArrowRight, Check, Loader2, Minus, Plus, ShoppingBag, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import {
   Sheet,
@@ -9,8 +9,13 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Field, fieldProps, focusFirstError } from "@/components/field";
 import { formatPrice } from "@/data/products";
-import { useShop, type Customer } from "@/store/shop";
+import { checkoutSchema, parseForm, type FieldErrors } from "@/lib/forms";
+import { useShop } from "@/store/shop";
+
+const inputClass = "h-12 rounded-xl bg-card";
 
 export function CartDrawer({
   open,
@@ -19,9 +24,13 @@ export function CartDrawer({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
-  const { cart, products, updateQuantity, removeFromCart, createOrder } = useShop();
+  const { cart, products, updateQuantity, removeFromCart, placeOrder } = useShop();
+  const prefix = useId();
+  const formRef = useRef<HTMLFormElement>(null);
   const [checkout, setCheckout] = useState(false);
-  const [orderId, setOrderId] = useState<string | null>(null);
+  const [reference, setReference] = useState<string | null>(null);
+  const [errors, setErrors] = useState<FieldErrors>({});
+  const [submitting, setSubmitting] = useState(false);
   const lines = cart.flatMap((line) => {
     const product = products.find((item) => item.id === line.productId);
     return product ? [{ ...line, product }] : [];
@@ -33,25 +42,43 @@ export function CartDrawer({
     if (!value)
       window.setTimeout(() => {
         setCheckout(false);
-        setOrderId(null);
+        setReference(null);
+        setErrors({});
       }, 250);
   };
 
-  const submit = (event: FormEvent<HTMLFormElement>) => {
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    const customer: Customer = {
-      name: String(data.get("name")),
-      email: String(data.get("email")),
-      phone: String(data.get("phone")),
-      address: String(data.get("address")),
-    };
-    const order = createOrder(customer);
-    if (order) {
-      setOrderId(order.id);
-      toast.success("Votre commande est confirmée");
+    const result = parseForm(checkoutSchema, event.currentTarget);
+    if (!result.data) {
+      setErrors(result.errors);
+      focusFirstError(formRef.current);
+      return;
+    }
+    setErrors({});
+    setSubmitting(true);
+    const { data } = result;
+    try {
+      const ref = await placeOrder({
+        customer: {
+          name: data.name,
+          phone: data.phone,
+          email: data.email,
+          city: data.city,
+          address: data.address,
+        },
+        notes: data.notes,
+      });
+      setReference(ref);
+      toast.success("Votre commande est enregistrée");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Commande impossible, réessayez.");
+    } finally {
+      setSubmitting(false);
     }
   };
+
+  const props = (name: string) => fieldProps(prefix, name, errors);
 
   return (
     <Sheet open={open} onOpenChange={close}>
@@ -67,15 +94,15 @@ export function CartDrawer({
               : "Votre sélection vous attend"}
           </SheetDescription>
         </SheetHeader>
-        {orderId ? (
+        {reference ? (
           <div className="flex flex-1 flex-col items-center justify-center px-8 text-center">
             <span className="grid h-16 w-16 place-items-center rounded-full bg-primary text-primary-foreground">
               <Check className="h-7 w-7" />
             </span>
             <h3 className="mt-6 font-display text-4xl uppercase">Merci !</h3>
             <p className="mt-3 text-sm leading-6 text-muted-foreground">
-              Commande <strong className="text-foreground">{orderId}</strong> enregistrée. Notre
-              équipe vous appellera pour confirmer la livraison et le règlement.
+              Commande <strong className="text-foreground">{reference}</strong> enregistrée. Notre
+              équipe vous appelle pour confirmer la livraison. Paiement à la livraison.
             </p>
             <button
               type="button"
@@ -86,7 +113,12 @@ export function CartDrawer({
             </button>
           </div>
         ) : checkout ? (
-          <form onSubmit={submit} className="flex flex-1 flex-col overflow-y-auto px-6 py-6">
+          <form
+            ref={formRef}
+            onSubmit={submit}
+            noValidate
+            className="flex flex-1 flex-col overflow-y-auto px-6 py-6"
+          >
             <button
               type="button"
               onClick={() => setCheckout(false)}
@@ -96,35 +128,42 @@ export function CartDrawer({
             </button>
             <h3 className="mt-5 text-xl font-extrabold">Vos coordonnées</h3>
             <p className="mt-2 text-xs leading-5 text-muted-foreground">
-              Nous vous contactons pour valider les finitions, la livraison et l'installation.
+              Nous vous contactons pour valider la livraison et l'installation.
             </p>
-            <div className="mt-6 space-y-3">
-              <Input
-                name="name"
-                required
-                placeholder="Nom complet *"
-                className="h-12 rounded-xl bg-card"
-              />
-              <Input
-                name="phone"
-                required
-                type="tel"
-                placeholder="Téléphone *"
-                className="h-12 rounded-xl bg-card"
-              />
-              <Input
-                name="email"
-                required
-                type="email"
-                placeholder="E-mail *"
-                className="h-12 rounded-xl bg-card"
-              />
-              <Input
-                name="address"
-                required
-                placeholder="Adresse de livraison *"
-                className="h-12 rounded-xl bg-card"
-              />
+            <div className="mt-6 grid gap-4">
+              <Field prefix={prefix} name="name" label="Nom complet *" errors={errors}>
+                <Input {...props("name")} autoComplete="name" className={inputClass} />
+              </Field>
+              <Field prefix={prefix} name="phone" label="Téléphone / WhatsApp *" errors={errors}>
+                <Input
+                  {...props("phone")}
+                  type="tel"
+                  autoComplete="tel"
+                  placeholder="+216 ..."
+                  className={inputClass}
+                />
+              </Field>
+              <Field prefix={prefix} name="city" label="Ville *" errors={errors}>
+                <Input {...props("city")} autoComplete="address-level2" className={inputClass} />
+              </Field>
+              <Field prefix={prefix} name="address" label="Adresse de livraison *" errors={errors}>
+                <Input {...props("address")} autoComplete="street-address" className={inputClass} />
+              </Field>
+              <Field prefix={prefix} name="email" label="E-mail (facultatif)" errors={errors}>
+                <Input
+                  {...props("email")}
+                  type="email"
+                  autoComplete="email"
+                  className={inputClass}
+                />
+              </Field>
+              <Field prefix={prefix} name="notes" label="Précisions (facultatif)" errors={errors}>
+                <Textarea
+                  {...props("notes")}
+                  placeholder="Étage, accès, créneau préféré…"
+                  className="min-h-20 rounded-xl bg-card"
+                />
+              </Field>
             </div>
             <div className="mt-auto pt-8">
               <div className="mb-4 flex justify-between text-sm font-bold">
@@ -133,12 +172,21 @@ export function CartDrawer({
               </div>
               <button
                 type="submit"
-                className="pill-button w-full bg-primary text-primary-foreground"
+                disabled={submitting}
+                className="pill-button w-full bg-primary text-primary-foreground disabled:opacity-60"
               >
-                Confirmer la commande <ArrowRight className="h-4 w-4" />
+                {submitting ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" /> Envoi en cours…
+                  </>
+                ) : (
+                  <>
+                    Confirmer la commande <ArrowRight className="h-4 w-4" />
+                  </>
+                )}
               </button>
               <p className="mt-3 text-center text-[9px] text-muted-foreground">
-                Aucun paiement en ligne. Confirmation par notre équipe.
+                Aucun paiement en ligne · paiement à la livraison après confirmation.
               </p>
             </div>
           </form>
@@ -152,7 +200,9 @@ export function CartDrawer({
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <p className="truncate text-xs font-bold">{product.title}</p>
-                        <p className="mt-1 text-[10px] text-muted-foreground">{product.category}</p>
+                        <p className="mt-1 text-[10px] text-muted-foreground">
+                          {product.category} · taille standard
+                        </p>
                       </div>
                       <button
                         type="button"

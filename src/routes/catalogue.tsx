@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { ArrowRight, ChevronDown, Search, SlidersHorizontal, X } from "lucide-react";
+import { ArrowRight, ChevronDown, RefreshCw, Search, SlidersHorizontal, X } from "lucide-react";
 import { StorefrontShell } from "@/components/storefront/storefront-shell";
 import { ProductCard } from "@/components/storefront/product-card";
 import { ProductDetails } from "@/components/storefront/product-details";
@@ -46,7 +46,7 @@ export const Route = createFileRoute("/catalogue")({
 });
 
 function CatalogPage() {
-  const { products } = useShop();
+  const { products, catalogStatus, reloadCatalog } = useShop();
   const { category, q } = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
   const [selected, setSelected] = useState<Product | null>(null);
@@ -221,7 +221,35 @@ function CatalogPage() {
               <option value="name">Nom A–Z</option>
             </select>
           </div>
-          {filtered.length ? (
+          {catalogStatus === "loading" && !products.length ? (
+            <div
+              className="grid gap-x-5 gap-y-10 sm:grid-cols-2 xl:grid-cols-3"
+              aria-busy="true"
+              aria-label="Chargement du catalogue"
+            >
+              {Array.from({ length: 6 }, (_, index) => (
+                <div key={index} className="animate-pulse">
+                  <div className="aspect-[4/3.4] rounded-[1.4rem] bg-card" />
+                  <div className="mt-5 h-4 w-2/3 rounded-full bg-card" />
+                  <div className="mt-3 h-3 w-1/3 rounded-full bg-card" />
+                </div>
+              ))}
+            </div>
+          ) : catalogStatus === "error" && !products.length ? (
+            <div className="flex min-h-[400px] flex-col items-center justify-center rounded-[1.5rem] bg-card/60 p-8 text-center">
+              <h2 className="text-xl font-extrabold">Catalogue momentanément indisponible</h2>
+              <p className="mt-2 max-w-sm text-xs text-muted-foreground">
+                Nous n'avons pas pu charger nos meubles. Vérifiez votre connexion puis réessayez.
+              </p>
+              <button
+                type="button"
+                onClick={() => void reloadCatalog()}
+                className="pill-button mt-6 bg-espresso text-espresso-foreground"
+              >
+                <RefreshCw className="h-4 w-4" /> Réessayer
+              </button>
+            </div>
+          ) : filtered.length ? (
             <div className="grid gap-x-5 gap-y-10 sm:grid-cols-2 xl:grid-cols-3">
               {filtered.map((product) => (
                 <ProductCard key={product.id} product={product} onDetails={setSelected} />

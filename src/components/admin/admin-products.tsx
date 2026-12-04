@@ -1,5 +1,5 @@
 import { useMemo, useState, type FormEvent } from "react";
-import { Edit3, ImagePlus, PackagePlus, Search, Trash2 } from "lucide-react";
+import { Edit3, ImagePlus, Loader2, PackageOpen, PackagePlus, Search, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
@@ -23,10 +23,30 @@ const emptyProduct: Product = {
   description: "",
   stock: "En stock",
   featured: false,
+  allowStandard: true,
+  allowCustom: true,
 };
 
+/** Identifiant lisible : « Cuisine Néroli » → « cuisine-neroli-4821 ». */
+const slugify = (title: string) => {
+  const base = title
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 60);
+  return `${base || "meuble"}-${Date.now().toString().slice(-4)}`;
+};
+
+const errorMessage = (error: unknown) =>
+  error instanceof Error ? error.message : "Opération impossible, réessayez.";
+
 export function AdminProducts() {
-  const { products, addProduct, updateProduct, deleteProduct } = useShop();
+  const { products, mode, catalogStatus, saveProduct, deleteProduct, importStarterCatalog } =
+    useShop();
+  const [saving, setSaving] = useState(false);
+  const [importing, setImporting] = useState(false);
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("Tous");
   const [editing, setEditing] = useState<Product | null>(null);
@@ -41,18 +61,19 @@ export function AdminProducts() {
     [products, category, search],
   );
 
-  const save = (event: FormEvent<HTMLFormElement>) => {
+  const save = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!editing) return;
+    if (!editing.allowStandard && !editing.allowCustom) {
+      toast.error("Activez au moins un mode de vente : standard ou sur-mesure.");
+      return;
+    }
     const data = new FormData(event.currentTarget);
+    const isNew = !editing.id;
     const product: Product = {
       ...editing,
-      id:
-        editing.id ||
-        `${String(data.get("title"))
-          .toLowerCase()
-          .replace(/[^a-z0-9]+/g, "-")}-${Date.now().toString().slice(-4)}`,
-      title: String(data.get("title")),
+      id: editing.id || slugify(String(data.get("title"))),
+      title: String(data.get("title")).trim(),
       category: String(data.get("category")) as Category,
       price: Number(data.get("price")),
       dimensions: String(data.get("dimensions")),
@@ -64,10 +85,46 @@ export function AdminProducts() {
       description: String(data.get("description")),
       stock: String(data.get("stock")) as StockStatus,
     };
-    if (products.some((item) => item.id === product.id)) updateProduct(product);
-    else addProduct(product);
-    toast.success(editing.id ? "Produit mis à jour" : "Produit ajouté au catalogue");
-    setEditing(null);
+    setSaving(true);
+    try {
+      await saveProduct(product, isNew);
+      toast.success(isNew ? "Produit ajouté au catalogue" : "Produit mis à jour");
+      setEditing(null);
+    } catch (error) {
+      toast.error(errorMessage(error));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const toggleFeatured = async (product: Product, featured: boolean) => {
+    try {
+      await saveProduct({ ...product, featured }, false);
+    } catch (error) {
+      toast.error(errorMessage(error));
+    }
+  };
+
+  const confirmDelete = async (product: Product) => {
+    setDeleting(null);
+    try {
+      await deleteProduct(product.id);
+      toast.success("Produit supprimé");
+    } catch (error) {
+      toast.error(errorMessage(error));
+    }
+  };
+
+  const importCatalog = async () => {
+    setImporting(true);
+    try {
+      await importStarterCatalog();
+      toast.success("Catalogue de départ importé");
+    } catch (error) {
+      toast.error(errorMessage(error));
+    } finally {
+      setImporting(false);
+    }
   };
 
   return (
@@ -114,6 +171,7 @@ export function AdminProducts() {
                 <th className="px-5 py-3 font-semibold">Produit</th>
                 <th className="px-4 py-3 font-semibold">Catégorie</th>
                 <th className="px-4 py-3 font-semibold">Prix</th>
+                <th className="px-4 py-3 font-semibold">Vente</th>
                 <th className="px-4 py-3 font-semibold">Stock</th>
                 <th className="px-4 py-3 font-semibold">Vedette</th>
                 <th className="px-5 py-3 text-right font-semibold">Actions</th>
@@ -145,11 +203,25 @@ export function AdminProducts() {
                   <td className="px-4 py-3 text-[11px] font-extrabold">
                     {formatPrice(product.price)}
                   </td>
+                  <td className="px-4 py-3">
+                    <div className="flex flex-wrap gap-1">
+                      {product.allowStandard && (
+                        <span className="rounded-full bg-card px-2 py-0.5 text-[9px] font-bold">
+                          Standard
+                        </span>
+                      )}
+                      {product.allowCustom && (
+                        <span className="rounded-full bg-sand px-2 py-0.5 text-[9px] font-bold text-espresso">
+                          Sur-mesure
+                        </span>
+                      )}
+                    </div>
+                  </td>
                   <td className="px-4 py-3 text-[10px]">{product.stock}</td>
                   <td className="px-4 py-3">
                     <Switch
                       checked={product.featured}
-                      onCheckedChange={(featured) => updateProduct({ ...product, featured })}
+                      onCheckedChange={(featured) => void toggleFeatured(product, featured)}
                       aria-label={`Mettre ${product.title} en vedette`}
                     />
                   </td>
@@ -178,11 +250,43 @@ export function AdminProducts() {
             </tbody>
           </table>
         </div>
-        {!filtered.length && (
-          <p className="p-12 text-center text-xs text-muted-foreground">
-            Aucun produit ne correspond à ces critères.
-          </p>
-        )}
+        {!filtered.length &&
+          (products.length ? (
+            <p className="p-12 text-center text-xs text-muted-foreground">
+              Aucun produit ne correspond à ces critères.
+            </p>
+          ) : (
+            <div className="flex flex-col items-center p-12 text-center">
+              <span className="grid h-12 w-12 place-items-center rounded-full bg-card text-primary">
+                <PackageOpen className="h-5 w-5" />
+              </span>
+              <p className="mt-4 text-sm font-extrabold">
+                {catalogStatus === "loading" ? "Chargement du catalogue…" : "Le catalogue est vide"}
+              </p>
+              {catalogStatus !== "loading" && (
+                <>
+                  <p className="mt-2 max-w-sm text-xs leading-5 text-muted-foreground">
+                    {catalogStatus === "error"
+                      ? "Le catalogue n'a pas pu être chargé depuis Supabase. Vérifiez que db/schema.sql a bien été exécuté."
+                      : "Ajoutez vos meubles un par un, ou importez les 15 pièces de départ pour commencer."}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => void importCatalog()}
+                    disabled={importing}
+                    className="pill-button mt-5 border border-border disabled:opacity-60"
+                  >
+                    {importing ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <PackageOpen className="h-4 w-4" />
+                    )}
+                    Importer le catalogue de départ
+                  </button>
+                </>
+              )}
+            </div>
+          ))}
       </div>
 
       <Dialog
@@ -199,7 +303,7 @@ export function AdminProducts() {
             Renseignez les informations visibles dans le catalogue.
           </DialogDescription>
           {editing && (
-            <form onSubmit={save} className="mt-3 grid gap-4 sm:grid-cols-2">
+            <form onSubmit={(event) => void save(event)} className="mt-3 grid gap-4 sm:grid-cols-2">
               <label className="text-[10px] font-bold sm:col-span-2">
                 Titre *
                 <input
@@ -222,7 +326,7 @@ export function AdminProducts() {
                 </select>
               </label>
               <label className="text-[10px] font-bold">
-                Prix (DT) *
+                Prix taille standard (DT) *
                 <input
                   name="price"
                   required
@@ -266,6 +370,30 @@ export function AdminProducts() {
                   onCheckedChange={(featured) => setEditing({ ...editing, featured })}
                 />
               </label>
+              <label className="flex items-center justify-between gap-3 rounded-xl border border-border px-4 py-3 text-[10px] font-bold">
+                <span>
+                  Vente en taille standard
+                  <span className="mt-0.5 block font-normal text-muted-foreground">
+                    Prix fixe, ajout au panier
+                  </span>
+                </span>
+                <Switch
+                  checked={editing.allowStandard}
+                  onCheckedChange={(allowStandard) => setEditing({ ...editing, allowStandard })}
+                />
+              </label>
+              <label className="flex items-center justify-between gap-3 rounded-xl border border-border px-4 py-3 text-[10px] font-bold">
+                <span>
+                  Sur-mesure
+                  <span className="mt-0.5 block font-normal text-muted-foreground">
+                    Demande de devis avec dimensions
+                  </span>
+                </span>
+                <Switch
+                  checked={editing.allowCustom}
+                  onCheckedChange={(allowCustom) => setEditing({ ...editing, allowCustom })}
+                />
+              </label>
               <label className="text-[10px] font-bold sm:col-span-2">
                 URL de l'image *
                 <div className="relative mt-2">
@@ -297,7 +425,12 @@ export function AdminProducts() {
                 >
                   Annuler
                 </button>
-                <button type="submit" className="pill-button bg-primary text-primary-foreground">
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="pill-button bg-primary text-primary-foreground disabled:opacity-60"
+                >
+                  {saving && <Loader2 className="h-4 w-4 animate-spin" />}
                   Enregistrer
                 </button>
               </div>
@@ -327,11 +460,7 @@ export function AdminProducts() {
             <button
               type="button"
               onClick={() => {
-                if (deleting) {
-                  deleteProduct(deleting.id);
-                  toast.success("Produit supprimé");
-                }
-                setDeleting(null);
+                if (deleting) void confirmDelete(deleting);
               }}
               className="pill-button bg-destructive text-destructive-foreground"
             >

@@ -1,7 +1,8 @@
 export const CATEGORIES = ["Cuisine", "Porte d'entrée", "Chambre", "Dressing", "Table TV"] as const;
 
 export type Category = (typeof CATEGORIES)[number];
-export type StockStatus = "En stock" | "Sur commande" | "Rupture";
+export const STOCK_STATUSES = ["En stock", "Sur commande", "Rupture"] as const;
+export type StockStatus = (typeof STOCK_STATUSES)[number];
 
 export type Product = {
   id: string;
@@ -15,6 +16,10 @@ export type Product = {
   stock: StockStatus;
   featured: boolean;
   badge?: string;
+  /** Vente directe en taille standard (prix fixe, ajout au panier). */
+  allowStandard: boolean;
+  /** Demande de devis sur-mesure (dimensions, finition). */
+  allowCustom: boolean;
 };
 
 const img = (id: string) => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=1400&q=88`;
@@ -50,7 +55,9 @@ export const CATEGORY_DETAILS: Record<
   },
 };
 
-export const INITIAL_PRODUCTS: Product[] = [
+type SeedProduct = Omit<Product, "allowStandard" | "allowCustom">;
+
+const SEED_PRODUCTS: SeedProduct[] = [
   {
     id: "cuisine-neroli",
     title: "Cuisine Néroli",
@@ -253,6 +260,13 @@ export const INITIAL_PRODUCTS: Product[] = [
     featured: true,
   },
 ];
+
+/** Catalogue de départ : utilisé hors connexion Supabase et pour db/seed.sql. */
+export const INITIAL_PRODUCTS: Product[] = SEED_PRODUCTS.map((product) => ({
+  ...product,
+  allowStandard: true,
+  allowCustom: true,
+}));
 
 export const ALL_MATERIALS = [
   "Bois massif",

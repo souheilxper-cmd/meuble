@@ -1,66 +1,106 @@
-# Maison Made Wood And Wonder
+# Maison Nūr — mobilier & agencement sur mesure
 
-Build a modern, luxury furniture and interior woodwork e-commerce web application ("Vente de Meubles") along with a comprehensive Admin Dashboard. Use the attached reference image strictly for the visual aesthetic, color palette, typography, card styling, and layout structure, adapting all content and imagery to custom furniture and interior design.
+Storefront and admin dashboard for a Tunisian furniture and interior woodwork workshop.
+Customers can buy pieces in **standard size** (fixed price in DT, cash on delivery) or request a
+**sur-mesure quote** (their own dimensions, wood and finish). The team handles orders and quotes
+from `/admin`.
 
-### 1. Design System & Aesthetic (Based on Reference Image):
+**Stack:** TanStack Start (React 19, server rendering) · Vite · Tailwind CSS 4 · shadcn/ui ·
+Supabase (Postgres, Auth, Row Level Security) · Vercel.
 
-- **Color Palette:** Warm off-white/cream background (`#F7F5F0`), soft beige/stone surface cards (`#EFECE6`), warm terracotta/cognac brown primary accents (`#9C6644`), deep charcoal/espresso text (`#1E1C1A`), and subtle muted borders (`#E2DDD5`).
-- **Typography:** Bold, clean condensed sans-serif for main hero headlines (matching the strong editorial feel of the reference), paired with a clean geometric sans-serif for navigation, product cards, and UI elements.
-- **UI Details:** Rounded corners on cards and containers (`16px` to `24px`), pill-shaped buttons with smooth hover transitions, subtle floating glassmorphism/white badges on the hero section, and clean circular arrow buttons (`→`).
+## Features
 
-### 2. Customer Storefront (Front-Office):
+- **Catalogue**: 5 categories, filters, search, favorites, cart.
+- **Taille standard / Sur-mesure** switch on every product (each mode can be turned off per
+  product in the admin).
+- **Quote form**: Largeur / Hauteur / Profondeur (cm), wood or finish, notes, name,
+  phone/WhatsApp, city and optional email. Each request gets a reference like `DEV-2026-01004`.
+- **Checkout**: delivery details, then a reference like `CMD-2026-01049`. The database
+  recalculates prices; anything the browser sends is ignored.
+- **Admin `/admin`** (Supabase login, admins only):
+  - overview built from real data
+  - **Demandes de devis**: dimensions and notes, quote price, the 6 statuses, and
+    pre-filled WhatsApp and phone buttons
+  - **Commandes**: statuses and internal notes
+  - **Produits**: add, edit, delete, and the standard / sur-mesure switches
+  - **Vitrine**: products featured on the home page
+- **Demo mode**: without Supabase variables the app runs on built-in demo data stored in the
+  browser. `/admin` is then open only in local development and stays closed in production.
 
-- **Header:** Brand logo on the left, clean navigation links (`Accueil`, `Catalogue`, `Collections`, `À propos`, `Contact`), and right-side utility icons (Search, User/Admin Login, Wishlist, Shopping Cart with item counter).
-- **Hero Section:** Editorial layout matching the reference image—bold stacked headline on the left (e.g., "DESIGN. ÉLÉGANCE. VOTRE INTÉRIEUR."), subtext, primary pill CTA button ("Explorer le Catalogue →"), secondary button ("Nos Réalisations"), customer trust indicator, and a high-end modern living room/furniture hero visual with floating trust badges (e.g., "Livraison & Installation", "Sur Mesure & Garanti") and a "Nouvelle Collection" quick-preview card.
-- **Interactive Category Filter Strip (Crucial Requirement):** Directly below the hero section, create a sleek horizontal grid of 5 interactive category cards with minimalist furniture/interior visuals and circular arrow buttons (`→`):
-  1. **Cuisine** (Modern kitchens & cabinetry)
-  2. **Porte d'entrée** (Luxury wooden & armored entrance doors)
-  3. **Chambre** (Beds, nightstands & bedroom sets)
-  4. **Dressing** (Walk-in closets & custom wardrobes)
-  5. **Table TV** (Modern TV units & living room consoles)
-- **Catalog & Filtering Behavior:**
-  - Clicking any of the 5 category cards on the homepage must smoothly navigate to (or scroll and activate) the **Catalog Page** with that exact category filter pre-selected.
-  - On the Catalog Page, provide interactive filter pills (`Tous`, `Cuisine`, `Porte d'entrée`, `Chambre`, `Dressing`, `Table TV`), price range slider, material/finish filter (Bois massif, MDF laqué, Chêne, etc.), and sorting options.
-  - Product cards should show high-res images, category badge, title, dimensions, price (in TND / DT), "Voir détails" modal/page (with dimensions, materials, customization options, and "Commander / Demander un devis"), and "Ajouter au panier".
-- **Featured Collection Banner:** Dark espresso/warm brown full-width rounded banner at the bottom (matching the "COZY AUTUMN" section in the reference) highlighting a flagship collection (e.g., "COLLECTION SUR-MESURE") with a white pill CTA button.
-
-### 3. Professional Admin Dashboard (`/admin`):
-
-Include a clean, accessible switch or login route to a full-featured **Admin Dashboard** sharing the same refined aesthetic (or clean light/warm mode):
-
-- **Overview & KPIs:** Total Revenue (DT), Total Orders, Pending Custom Quotes, Best-Selling Category, and interactive charts (Sales by Category: Cuisine, Porte d'entrée, Chambre, Dressing, Table TV; Monthly Revenue trend).
-- **Product Management (CRUD):** Table view with search and category filters allowing the admin to Add, Edit, or Delete furniture items (Title, Category dropdown with the 5 categories, Price, Dimensions, Materials, Stock status, and Image URL/upload).
-- **Orders & Quote Requests Management:** Track customer orders and custom dimension requests, update statuses (`En attente`, `En fabrication`, `Livré`, `Annulé`), and view customer details.
-- **Categories & Featured Banners Manager:** Toggle featured items on the homepage.
-
-### 4. Technical & Data Setup:
-
-- Populate the store initially with 12–15 realistic, high-end French-language furniture products distributed across all 5 categories (`Cuisine`, `Porte d'entrée`, `Chambre`, `Dressing`, `Table TV`) using curated high-resolution Unsplash furniture/interior photography.
-- Ensure full responsiveness across desktop, tablet, and mobile devices, with smooth page transitions and state management so cart items, newly added admin products, and category filters work seamlessly in real time.
-
-(backend supabase serverless and host vercel)
-
-Backend: my own Supabase project (I'll connect it via Settings → External Supabase). Hosting: I need Vercel from day one; I'll deploy the GitHub repo to Vercel myself.
-
-This project was built with [Lovable](https://lovable.dev).
-
-**Live app**: https://maison-made-wood-and-wonder.lovable.app
-
-## Build with Lovable
-
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/bed12ced-d54c-4757-9fe1-3a8243b36118).
-
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: every change made in Lovable is committed straight to this repository.
-- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
-
-## Development
-
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
+## Run locally
 
 ```sh
-git clone <this-repository-url>
-cd <repository-name>
-npm i
-npm run dev
+npm install          # or: bun install (bun.lock is the lockfile of record)
+cp .env.example .env.local   # then fill in your Supabase URL and anon key
+npm run dev          # http://localhost:8080
 ```
+
+Scripts: `npm run build`, `npm run typecheck`, `npm run lint`, `npm test`.
+
+## Set up Supabase (once)
+
+1. **Create the tables and security rules.** In Supabase, open **SQL Editor → New query**,
+   paste [`db/schema.sql`](db/schema.sql) and click **Run**.
+2. **Import the 15 starter products.** Run [`db/seed.sql`](db/seed.sql) the same way. You can
+   also skip this and click _Importer le catalogue de départ_ in the admin later.
+3. **Create your admin account.**
+   - Go to **Authentication → Users → Add user → Create new user**, enter your email and a
+     strong password, and tick **Auto Confirm User**.
+   - Then run in the SQL editor:
+     ```sql
+     insert into public.admin_users (user_id)
+     select id from auth.users where email = 'your-email@example.com'
+     on conflict do nothing;
+     ```
+4. **Close public sign-ups.** Go to **Authentication → Sign In / Providers → Email** and turn off
+   _Allow new users to sign up_.
+5. **Copy the keys.** In **Project Settings → API**, copy the _Project URL_ and the
+   **anon public** key into `.env.local`. Never use the `service_role` key: the app doesn't need
+   it, and it bypasses every security rule.
+
+### What the security rules allow
+
+| Who                       | Products | Orders / quotes                                                    |
+| ------------------------- | -------- | ------------------------------------------------------------------ |
+| Visitor (anon key)        | read     | create only through `place_order()` / `submit_quote()`; no reading |
+| Logged-in non-admin       | read     | nothing                                                            |
+| Admin (in `admin_users`)  | full     | read, update status, quote price, notes, delete                    |
+
+Both functions check every field, recalculate order prices from the `products` table, and accept
+at most 5 submissions per phone number per hour.
+
+## Deploy to Vercel
+
+1. In Vercel, go to **Add New → Project** and import this GitHub repository. Keep the detected
+   settings: the build command is `npm run build`, and nitro produces the Vercel output itself.
+   No `vercel.json` is needed. This is a server-rendered app, so don't add single-page-app
+   rewrites.
+2. In **Settings → Environment Variables**, add these for **Production** and **Preview**:
+   - `VITE_SUPABASE_URL`
+   - `VITE_SUPABASE_ANON_KEY`
+3. Deploy. `VITE_*` values are baked in at build time, so **redeploy** after changing them.
+4. In Supabase, go to **Authentication → URL Configuration** and set _Site URL_ to your Vercel
+   domain.
+
+## Customise
+
+- Shop phone, WhatsApp, email and address: [`src/lib/site.ts`](src/lib/site.ts). The WhatsApp
+  buttons for customers appear once `whatsapp` is filled in.
+- Woods and finishes offered in the quote form: `WOOD_FINISHES` in
+  [`src/data/orders.ts`](src/data/orders.ts).
+
+## Project layout
+
+```
+db/schema.sql, db/seed.sql     Supabase tables, RLS policies, functions, starter catalogue
+src/lib/supabase.ts            Supabase client (null → demo mode)
+src/lib/api.ts                 Supabase queries + row ↔ model mapping
+src/store/shop.tsx             ShopProvider: shared state for storefront and admin
+src/lib/admin-auth.ts          /admin access (Supabase Auth + admin_users)
+src/lib/forms.ts               zod validation for the quote, checkout and contact forms
+src/lib/contact.ts             phone normalisation, WhatsApp links and messages
+src/components/storefront/     product modal, quote form, cart, cards
+src/components/admin/          dashboard sections (devis, commandes, produits…)
+```
+
+This project started in [Lovable](https://lovable.dev).

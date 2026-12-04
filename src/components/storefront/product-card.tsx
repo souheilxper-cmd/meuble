@@ -1,4 +1,4 @@
-import { ArrowUpRight, Heart, Plus } from "lucide-react";
+import { ArrowUpRight, Heart, PencilRuler, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { formatPrice, type Product } from "@/data/products";
 import { useShop } from "@/store/shop";
@@ -71,7 +71,18 @@ export function ProductCard({
               {product.dimensions}
             </p>
           </div>
-          <p className="shrink-0 text-sm font-extrabold">{formatPrice(product.price)}</p>
+          <p className="shrink-0 text-right text-sm font-extrabold">
+            {product.allowStandard ? (
+              formatPrice(product.price)
+            ) : (
+              <>
+                Sur devis
+                <span className="block text-[9px] font-semibold text-muted-foreground">
+                  dès {formatPrice(product.price)}
+                </span>
+              </>
+            )}
+          </p>
         </div>
         <div className="mt-4 flex items-center justify-between gap-3 border-t border-border/70 pt-3">
           <button
@@ -81,17 +92,28 @@ export function ProductCard({
           >
             Voir détails
           </button>
-          <button
-            type="button"
-            disabled={product.stock === "Rupture"}
-            onClick={() => {
-              addToCart(product.id);
-              toast.success(`${product.title} ajouté au panier`);
-            }}
-            className="flex cursor-pointer items-center gap-1.5 text-[11px] font-bold text-primary transition-colors hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            <Plus className="h-3.5 w-3.5" /> Ajouter au panier
-          </button>
+          {product.allowStandard ? (
+            <button
+              type="button"
+              disabled={product.stock === "Rupture"}
+              onClick={() => {
+                addToCart(product.id);
+                toast.success(`${product.title} ajouté au panier`);
+              }}
+              className="flex cursor-pointer items-center gap-1.5 text-[11px] font-bold text-primary transition-colors hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              {product.stock === "Rupture" ? "Indisponible" : "Ajouter au panier"}
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => onDetails(product)}
+              className="flex cursor-pointer items-center gap-1.5 text-[11px] font-bold text-primary transition-colors hover:text-foreground"
+            >
+              <PencilRuler className="h-3.5 w-3.5" /> Demander un devis
+            </button>
+          )}
         </div>
       </div>
     </article>

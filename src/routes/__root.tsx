@@ -12,7 +12,24 @@ import { useEffect, type ReactNode } from "react";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { ShopProvider } from "@/store/shop";
+import { fetchProducts } from "@/lib/api";
+import { isSupabaseConfigured } from "@/lib/supabase";
+import type { Product } from "@/data/products";
 import { Toaster } from "@/components/ui/sonner";
+
+/**
+ * Catalogue lu côté serveur pour que les pages produits soient rendues
+ * complètes (SEO, partage). En cas d'échec, le navigateur le recharge.
+ */
+async function loadCatalog(): Promise<Product[] | null> {
+  if (!isSupabaseConfigured) return null;
+  try {
+    return await fetchProducts(AbortSignal.timeout(5000));
+  } catch (error) {
+    console.error("Catalogue Supabase indisponible pendant le rendu serveur", error);
+    return null;
+  }
+}
 
 function NotFoundComponent() {
   return (
@@ -94,6 +111,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "icon", href: "/favicon.ico", type: "image/x-icon" },
     ],
   }),
+  loader: async () => ({ catalog: await loadCatalog() }),
+  // Chargé une seule fois par visite : la boutique garde ensuite son propre état.
+  staleTime: Infinity,
+  shouldReload: false,
   shellComponent: RootShell,
   component: RootComponent,
   notFoundComponent: NotFoundComponent,
@@ -116,9 +137,10 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  const { catalog } = Route.useLoaderData();
   return (
     <QueryClientProvider client={queryClient}>
-      <ShopProvider>
+      <ShopProvider initialProducts={catalog}>
         <Outlet />
         <Toaster position="bottom-right" richColors />
       </ShopProvider>

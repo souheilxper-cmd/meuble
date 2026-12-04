@@ -1,11 +1,26 @@
-import { useState, type FormEvent } from "react";
+import { useId, useRef, useState, type FormEvent } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { ArrowRight, Check, Clock3, Mail, MapPin, Phone } from "lucide-react";
+import {
+  ArrowRight,
+  Check,
+  Clock3,
+  Loader2,
+  Mail,
+  MapPin,
+  MessageCircle,
+  Phone,
+} from "lucide-react";
+import { toast } from "sonner";
 import { StorefrontShell } from "@/components/storefront/storefront-shell";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { Field, fieldProps, focusFirstError } from "@/components/field";
+import { CATEGORIES } from "@/data/products";
+import { QUOTE_BUDGETS } from "@/data/orders";
+import { contactSchema, parseForm, type FieldErrors } from "@/lib/forms";
+import { telUrl, whatsappUrl } from "@/lib/contact";
+import { SHOP } from "@/lib/site";
 import { useShop } from "@/store/shop";
-
 export const Route = createFileRoute("/contact")({
   head: () => ({
     meta: [
@@ -28,25 +43,58 @@ export const Route = createFileRoute("/contact")({
 });
 
 function ContactPage() {
-  const { createInquiry } = useShop();
+  const { submitQuote } = useShop();
+  const prefix = useId();
+  const formRef = useRef<HTMLFormElement>(null);
   const [reference, setReference] = useState<string | null>(null);
+  const [errors, setErrors] = useState<FieldErrors>({});
+  const [submitting, setSubmitting] = useState(false);
+  const shopWhatsApp = SHOP.whatsapp
+    ? whatsappUrl(SHOP.whatsapp, "Bonjour, j'aimerais parler d'un projet sur-mesure.")
+    : null;
 
-  const submit = (event: FormEvent<HTMLFormElement>) => {
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = event.currentTarget;
-    const data = new FormData(form);
-    const inquiry = createInquiry(
-      {
-        name: String(data.get("name")),
-        email: String(data.get("email")),
-        phone: String(data.get("phone")),
-        address: String(data.get("city")),
-      },
-      `${String(data.get("project"))} — Budget : ${String(data.get("budget"))} — ${String(data.get("message"))}`,
-    );
-    setReference(inquiry.id);
-    form.reset();
+    const result = parseForm(contactSchema, form);
+    if (!result.data) {
+      setErrors(result.errors);
+      focusFirstError(formRef.current);
+      return;
+    }
+    setErrors({});
+    setSubmitting(true);
+    const { data } = result;
+    try {
+      const ref = await submitQuote({
+        source: "contact",
+        productId: null,
+        productCategory: data.project,
+        widthCm: null,
+        heightCm: null,
+        depthCm: null,
+        material: null,
+        budget: data.budget,
+        notes: data.message,
+        customer: {
+          name: data.name,
+          phone: data.phone,
+          email: data.email,
+          city: data.city,
+          address: null,
+        },
+      });
+      setReference(ref);
+      form.reset();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Envoi impossible, réessayez.");
+    } finally {
+      setSubmitting(false);
+    }
   };
+
+  const props = (name: string) => fieldProps(prefix, name, errors);
+  const inputClass = "h-12 rounded-xl bg-background";
 
   return (
     <StorefrontShell>
@@ -66,35 +114,48 @@ function ContactPage() {
             </p>
             <div className="mt-10 space-y-5">
               <a
-                href="tel:+21671000000"
+                href={telUrl(SHOP.phone)}
                 className="flex items-center gap-4 text-xs font-bold hover:text-primary"
               >
                 <span className="grid h-11 w-11 place-items-center rounded-full bg-card text-primary">
                   <Phone className="h-4 w-4" />
                 </span>
-                +216 71 000 000
+                {SHOP.phoneDisplay}
               </a>
               <a
-                href="mailto:bonjour@maisonnur.tn"
+                href={`mailto:${SHOP.email}`}
                 className="flex items-center gap-4 text-xs font-bold hover:text-primary"
               >
                 <span className="grid h-11 w-11 place-items-center rounded-full bg-card text-primary">
                   <Mail className="h-4 w-4" />
                 </span>
-                bonjour@maisonnur.tn
+                {SHOP.email}
               </a>
               <p className="flex items-center gap-4 text-xs font-bold">
                 <span className="grid h-11 w-11 place-items-center rounded-full bg-card text-primary">
                   <MapPin className="h-4 w-4" />
                 </span>
-                Route de La Marsa, Tunis
+                {SHOP.address}
               </p>
               <p className="flex items-center gap-4 text-xs font-bold">
                 <span className="grid h-11 w-11 place-items-center rounded-full bg-card text-primary">
                   <Clock3 className="h-4 w-4" />
                 </span>
-                Lun–Sam · 9 h à 18 h
+                {SHOP.hours}
               </p>
+              {shopWhatsApp && (
+                <a
+                  href={shopWhatsApp}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flex items-center gap-4 text-xs font-bold hover:text-primary"
+                >
+                  <span className="grid h-11 w-11 place-items-center rounded-full bg-card text-primary">
+                    <MessageCircle className="h-4 w-4" />
+                  </span>
+                  Écrire sur WhatsApp
+                </a>
+              )}
             </div>
           </div>
           <div className="rounded-[1.75rem] bg-card p-6 sm:p-10 lg:p-12">
@@ -126,80 +187,111 @@ function ContactPage() {
                 <h2 className="mt-3 text-2xl font-extrabold tracking-tight">
                   Faisons connaissance
                 </h2>
-                <form onSubmit={submit} className="mt-8 grid gap-5 sm:grid-cols-2">
-                  <label className="text-[10px] font-bold">
-                    Nom complet *
+                <form
+                  ref={formRef}
+                  onSubmit={submit}
+                  noValidate
+                  className="mt-8 grid gap-5 sm:grid-cols-2"
+                >
+                  <Field prefix={prefix} name="name" label="Nom complet *" errors={errors}>
                     <Input
-                      name="name"
-                      required
+                      {...props("name")}
+                      autoComplete="name"
                       placeholder="Votre nom"
-                      className="mt-2 h-12 rounded-xl bg-background"
+                      className={inputClass}
                     />
-                  </label>
-                  <label className="text-[10px] font-bold">
-                    Téléphone *
+                  </Field>
+                  <Field
+                    prefix={prefix}
+                    name="phone"
+                    label="Téléphone / WhatsApp *"
+                    errors={errors}
+                  >
                     <Input
-                      name="phone"
-                      required
+                      {...props("phone")}
                       type="tel"
+                      autoComplete="tel"
                       placeholder="+216 ..."
-                      className="mt-2 h-12 rounded-xl bg-background"
+                      className={inputClass}
                     />
-                  </label>
-                  <label className="text-[10px] font-bold sm:col-span-2">
-                    E-mail *
+                  </Field>
+                  <Field
+                    prefix={prefix}
+                    name="email"
+                    label="E-mail (facultatif)"
+                    errors={errors}
+                    className="sm:col-span-2"
+                  >
                     <Input
-                      name="email"
-                      required
+                      {...props("email")}
                       type="email"
+                      autoComplete="email"
                       placeholder="vous@exemple.tn"
-                      className="mt-2 h-12 rounded-xl bg-background"
+                      className={inputClass}
                     />
-                  </label>
-                  <label className="text-[10px] font-bold">
-                    Ville
+                  </Field>
+                  <Field prefix={prefix} name="city" label="Ville" errors={errors}>
                     <Input
-                      name="city"
+                      {...props("city")}
+                      autoComplete="address-level2"
                       placeholder="Tunis"
-                      className="mt-2 h-12 rounded-xl bg-background"
+                      className={inputClass}
                     />
-                  </label>
-                  <label className="text-[10px] font-bold">
-                    Budget indicatif
-                    <select name="budget" className="admin-field mt-2 cursor-pointer">
-                      <option>À définir ensemble</option>
-                      <option>Moins de 3 000 DT</option>
-                      <option>3 000 – 8 000 DT</option>
-                      <option>8 000 – 15 000 DT</option>
-                      <option>Plus de 15 000 DT</option>
+                  </Field>
+                  <Field prefix={prefix} name="budget" label="Budget indicatif" errors={errors}>
+                    <select {...props("budget")} className="admin-field h-12 cursor-pointer">
+                      {QUOTE_BUDGETS.map((budget) => (
+                        <option key={budget}>{budget}</option>
+                      ))}
                     </select>
-                  </label>
-                  <label className="text-[10px] font-bold sm:col-span-2">
-                    Votre projet *
-                    <select name="project" required className="admin-field mt-2 cursor-pointer">
+                  </Field>
+                  <Field
+                    prefix={prefix}
+                    name="project"
+                    label="Votre projet *"
+                    errors={errors}
+                    className="sm:col-span-2"
+                  >
+                    <select
+                      {...props("project")}
+                      defaultValue=""
+                      className="admin-field h-12 cursor-pointer"
+                    >
                       <option value="">Choisir un univers</option>
-                      <option>Cuisine</option>
-                      <option>Porte d'entrée</option>
-                      <option>Chambre</option>
-                      <option>Dressing</option>
-                      <option>Table TV</option>
+                      {CATEGORIES.map((category) => (
+                        <option key={category}>{category}</option>
+                      ))}
                       <option>Projet complet / autre</option>
                     </select>
-                  </label>
-                  <label className="text-[10px] font-bold sm:col-span-2">
-                    Quelques détails
+                  </Field>
+                  <Field
+                    prefix={prefix}
+                    name="message"
+                    label="Quelques détails"
+                    errors={errors}
+                    className="sm:col-span-2"
+                  >
                     <Textarea
-                      name="message"
+                      {...props("message")}
                       placeholder="Dimensions, matériaux, ambiance souhaitée, délai..."
-                      className="mt-2 min-h-32 rounded-xl bg-background"
+                      className="min-h-32 rounded-xl bg-background"
                     />
-                  </label>
+                  </Field>
                   <div className="sm:col-span-2">
                     <button
                       type="submit"
-                      className="pill-button w-full bg-primary text-primary-foreground hover:bg-espresso sm:w-auto"
+                      disabled={submitting}
+                      className="pill-button w-full bg-primary text-primary-foreground hover:bg-espresso disabled:opacity-60 sm:w-auto"
                     >
-                      Envoyer ma demande <ArrowRight className="h-4 w-4" />
+                      {submitting ? (
+                        <>
+                          <Loader2 className="h-4 w-4 animate-spin" /> Envoi en cours…
+                        </>
+                      ) : (
+                        <>
+                          Envoyer ma demande <ArrowRight className="h-4 w-4" />
+                        </>
+                      )}
                     </button>
                     <p className="mt-4 text-[9px] leading-4 text-muted-foreground">
                       En envoyant ce formulaire, vous acceptez d'être contacté au sujet de votre

@@ -1,0 +1,182 @@
+import { describe, expect, it } from "vitest";
+import { DEMO_QUOTES, type QuoteRequest } from "@/data/orders";
+import { INITIAL_PRODUCTS } from "@/data/products";
+import {
+  checkoutSchema,
+  contactSchema,
+  parseForm,
+  parseStandardDimensions,
+  quoteFormSchema,
+} from "@/lib/forms";
+import {
+  formatCustomDimensions,
+  quoteWhatsAppMessage,
+  toInternationalNumber,
+  whatsappUrl,
+} from "@/lib/contact";
+import { productFromRow, productToRow, quoteFromRow, type QuoteRow } from "@/lib/api";
+
+const formData = (values: Record<string, string>) => {
+  const data = new FormData();
+  for (const [key, value] of Object.entries(values)) data.set(key, value);
+  return data;
+};
+
+const validQuote = {
+  width: "280",
+  height: "295,5",
+  depth: "60",
+  material: "Noyer",
+  notes: "  Teinte claire  ",
+  name: "Syrine Gharbi",
+  phone: "55 714 820",
+  city: "Gammarth",
+  email: "",
+};
+
+describe("Formulaire sur-mesure", () => {
+  it("accepte une demande complète et convertit les dimensions en nombres", () => {
+    const result = parseForm(quoteFormSchema({ depthRequired: true }), formData(validQuote));
+    expect(result.errors).toBeNull();
+    expect(result.data).toMatchObject({
+      width: 280,
+      height: 295.5,
+      depth: 60,
+      notes: "Teinte claire",
+      email: null,
+    });
+  });
+
+  it("signale chaque champ manquant ou invalide en français", () => {
+    const result = parseForm(
+      quoteFormSchema({ depthRequired: true }),
+      formData({
+        ...validQuote,
+        width: "",
+        depth: "5000",
+        material: "",
+        phone: "123",
+        email: "x@",
+      }),
+    );
+    expect(result.data).toBeNull();
+    expect(result.errors).toMatchObject({
+      width: "Largeur requise",
+      depth: "Entre 1 et 2000 cm",
+      material: "Choisissez un bois ou une finition",
+      phone: "Numéro invalide (8 chiffres minimum)",
+      email: "Adresse e-mail invalide",
+    });
+  });
+
+  it("rend la profondeur facultative pour les portes", () => {
+    const result = parseForm(
+      quoteFormSchema({ depthRequired: false }),
+      formData({ ...validQuote, depth: "" }),
+    );
+    expect(result.data?.depth).toBeNull();
+  });
+
+  it("pré-remplit les dimensions à partir du libellé standard du produit", () => {
+    expect(parseStandardDimensions("L 320 × P 65 × H 240 cm")).toEqual({
+      width: "320",
+      height: "240",
+      depth: "65",
+    });
+    expect(parseStandardDimensions("L 110 × H 240 cm").depth).toBe("");
+    expect(parseStandardDimensions("Lit 180 × 200 cm · 2 chevets")).toEqual({
+      width: "",
+      height: "",
+      depth: "",
+    });
+  });
+});
+
+describe("Commande et contact", () => {
+  it("exige l'adresse de livraison mais pas l'e-mail", () => {
+    const result = parseForm(
+      checkoutSchema,
+      formData({ name: "Ines Ben Salah", phone: "+216 22 418 630", city: "La Marsa", address: "" }),
+    );
+    expect(result.errors).toEqual({ address: "Adresse de livraison requise" });
+  });
+
+  it("accepte un projet global depuis la page contact", () => {
+    const result = parseForm(
+      contactSchema,
+      formData({ name: "Walid", phone: "52210678", project: "Cuisine", budget: "", message: "" }),
+    );
+    expect(result.data).toMatchObject({ project: "Cuisine", budget: null, city: null });
+  });
+});
+
+describe("Liens WhatsApp", () => {
+  it("ajoute l'indicatif tunisien aux numéros à 8 chiffres", () => {
+    expect(toInternationalNumber("22 418 630")).toBe("21622418630");
+    expect(toInternationalNumber("+216 22 418 630")).toBe("21622418630");
+    expect(toInternationalNumber("00216 22-418-630")).toBe("21622418630");
+    expect(toInternationalNumber("+33 6 12 34 56 78")).toBe("33612345678");
+    expect(toInternationalNumber("123")).toBeNull();
+  });
+
+  it("pré-remplit le message du devis avec la référence, les dimensions et le prix", () => {
+    const quote: QuoteRequest = { ...DEMO_QUOTES[0]!, quotedPrice: 9800 };
+    const message = quoteWhatsAppMessage(quote);
+    expect(message).toContain("Bonjour Syrine");
+    expect(message).toContain(quote.reference);
+    expect(message).toContain("L 420 × H 295 × P 65 cm");
+    expect(message).toMatch(/9\s?800 DT/);
+    const url = whatsappUrl(quote.customer.phone, message);
+    expect(url).toMatch(/^https:\/\/wa\.me\/21655714820\?text=/);
+    expect(decodeURIComponent(url!.split("text=")[1]!)).toBe(message);
+  });
+
+  it("n'affiche que les dimensions connues", () => {
+    expect(formatCustomDimensions({ widthCm: 110, heightCm: 240, depthCm: null })).toBe(
+      "L 110 × H 240 cm",
+    );
+    expect(formatCustomDimensions({ widthCm: null, heightCm: null, depthCm: null })).toBeNull();
+  });
+});
+
+describe("Conversion des lignes Supabase", () => {
+  it("fait l'aller-retour produit ↔ ligne SQL sans perte", () => {
+    const product = INITIAL_PRODUCTS[0]!;
+    const row = productToRow(product);
+    expect(row).toMatchObject({ image_url: product.image, allow_standard: true });
+    expect(productFromRow(row)).toEqual(product);
+  });
+
+  it("convertit les montants numeric renvoyés en texte", () => {
+    const row: QuoteRow = {
+      id: "1",
+      reference: "DEV-2026-01001",
+      source: "produit",
+      product_id: "dressing-arc",
+      product_title: "Dressing Arc",
+      product_category: "Dressing",
+      width_cm: "280.0",
+      height_cm: 295,
+      depth_cm: null,
+      material: "Noyer",
+      budget: null,
+      notes: "",
+      customer_name: "Syrine",
+      customer_phone: "55714820",
+      customer_city: null,
+      customer_email: null,
+      quoted_price: "9800.000",
+      admin_notes: null,
+      status: "Statut inconnu",
+      created_at: "2026-12-02T08:45:00Z",
+      updated_at: "2026-12-02T08:45:00Z",
+    };
+    expect(quoteFromRow(row)).toMatchObject({
+      widthCm: 280,
+      heightCm: 295,
+      depthCm: null,
+      quotedPrice: 9800,
+      status: "En attente",
+    });
+  });
+});

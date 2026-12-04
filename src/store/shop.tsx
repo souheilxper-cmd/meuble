@@ -4,324 +4,474 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
 import { INITIAL_PRODUCTS, type Product } from "@/data/products";
+import {
+  DEMO_ORDERS,
+  DEMO_QUOTES,
+  type CheckoutInput,
+  type Order,
+  type OrderPatch,
+  type QuoteInput,
+  type QuotePatch,
+  type QuoteRequest,
+} from "@/data/orders";
+import * as api from "@/lib/api";
+import { isSupabaseConfigured } from "@/lib/supabase";
 
+/**
+ * Couche d'état partagée par la boutique et l'administration.
+ *
+ * - Mode « supabase » (VITE_SUPABASE_URL + clé publique définies) : catalogue,
+ *   commandes et devis sont lus/écrits dans Supabase.
+ * - Mode « local » (sans configuration) : tout reste dans le navigateur avec
+ *   des données de démonstration, comme avant la connexion de la base.
+ *
+ * Le panier et les favoris restent toujours dans le navigateur du visiteur.
+ */
+
+export type DataMode = "supabase" | "local";
+export type LoadStatus = "idle" | "loading" | "ready" | "error";
 export type CartLine = { productId: string; quantity: number };
-export type OrderStatus = "En attente" | "En fabrication" | "Livré" | "Annulé";
-export type Customer = { name: string; email: string; phone: string; address?: string };
-export type OrderItem = { productId: string; title: string; quantity: number; price: number };
-export type Order = {
-  id: string;
-  customer: Customer;
-  items: OrderItem[];
-  total: number;
-  status: OrderStatus;
-  createdAt: string;
-  type: "Commande" | "Devis";
-  notes?: string;
-};
-
-export const INITIAL_ORDERS: Order[] = [
-  {
-    id: "CMD-1048",
-    customer: {
-      name: "Ines Ben Salah",
-      email: "ines@example.tn",
-      phone: "+216 22 418 630",
-      address: "La Marsa",
-    },
-    items: [{ productId: "cuisine-neroli", title: "Cuisine Néroli", quantity: 1, price: 12800 }],
-    total: 12800,
-    status: "En fabrication",
-    createdAt: "2026-11-28",
-    type: "Commande",
-  },
-  {
-    id: "CMD-1047",
-    customer: {
-      name: "Ahmed Trabelsi",
-      email: "ahmed@example.tn",
-      phone: "+216 98 304 552",
-      address: "Ennasr",
-    },
-    items: [{ productId: "chambre-alba", title: "Chambre Alba", quantity: 1, price: 5200 }],
-    total: 5200,
-    status: "Livré",
-    createdAt: "2026-11-22",
-    type: "Commande",
-  },
-  {
-    id: "CMD-1046",
-    customer: {
-      name: "Syrine Gharbi",
-      email: "syrine@example.tn",
-      phone: "+216 55 714 820",
-      address: "Gammarth",
-    },
-    items: [{ productId: "dressing-arc", title: "Dressing Arc", quantity: 1, price: 9800 }],
-    total: 9800,
-    status: "En attente",
-    createdAt: "2026-12-02",
-    type: "Devis",
-    notes: "Adapter la hauteur à 295 cm et prévoir une teinte noyer clair.",
-  },
-  {
-    id: "CMD-1045",
-    customer: {
-      name: "Mehdi Ayari",
-      email: "mehdi@example.tn",
-      phone: "+216 29 176 308",
-      address: "Ariana",
-    },
-    items: [{ productId: "tv-onde", title: "Meuble TV Onde", quantity: 1, price: 2390 }],
-    total: 2390,
-    status: "Livré",
-    createdAt: "2026-10-18",
-    type: "Commande",
-  },
-  {
-    id: "CMD-1044",
-    customer: {
-      name: "Nadia Khelifi",
-      email: "nadia@example.tn",
-      phone: "+216 24 803 419",
-      address: "Nabeul",
-    },
-    items: [{ productId: "porte-atlas", title: "Porte Atlas", quantity: 1, price: 3900 }],
-    total: 3900,
-    status: "En fabrication",
-    createdAt: "2026-11-08",
-    type: "Commande",
-  },
-  {
-    id: "CMD-1043",
-    customer: {
-      name: "Walid Mansour",
-      email: "walid@example.tn",
-      phone: "+216 52 210 678",
-      address: "Sousse",
-    },
-    items: [{ productId: "cuisine-ligne", title: "Cuisine Ligne 04", quantity: 1, price: 8900 }],
-    total: 8900,
-    status: "Livré",
-    createdAt: "2026-09-16",
-    type: "Commande",
-  },
-];
 
 type ShopContextValue = {
+  mode: DataMode;
   products: Product[];
+  catalogStatus: LoadStatus;
+  reloadCatalog: () => Promise<void>;
   cart: CartLine[];
   favorites: string[];
-  orders: Order[];
   cartCount: number;
+  orders: Order[];
+  quotes: QuoteRequest[];
+  adminStatus: LoadStatus;
+  adminError: string | null;
   addToCart: (productId: string, quantity?: number) => void;
   updateQuantity: (productId: string, quantity: number) => void;
   removeFromCart: (productId: string) => void;
   toggleFavorite: (productId: string) => void;
-  addProduct: (product: Product) => void;
-  updateProduct: (product: Product) => void;
-  deleteProduct: (productId: string) => void;
-  createOrder: (customer: Customer) => Order | undefined;
-  createQuote: (product: Product, customer: Customer, notes: string) => Order;
-  createInquiry: (customer: Customer, notes: string) => Order;
-  updateOrderStatus: (orderId: string, status: OrderStatus) => void;
+  saveProduct: (product: Product, isNew: boolean) => Promise<void>;
+  deleteProduct: (productId: string) => Promise<void>;
+  importStarterCatalog: () => Promise<void>;
+  placeOrder: (input: CheckoutInput) => Promise<string>;
+  submitQuote: (input: QuoteInput) => Promise<string>;
+  refreshAdminData: () => Promise<void>;
+  clearAdminData: () => void;
+  updateOrder: (orderId: string, patch: OrderPatch) => Promise<void>;
+  updateQuote: (quoteId: string, patch: QuotePatch) => Promise<void>;
   resetDemo: () => void;
 };
 
 const ShopContext = createContext<ShopContextValue | null>(null);
-const STORAGE_KEY = "maison-nur-store-v1";
 
-type StoredState = { products: Product[]; cart: CartLine[]; favorites: string[]; orders: Order[] };
-const defaultState: StoredState = {
-  products: INITIAL_PRODUCTS,
-  cart: [],
-  favorites: [],
-  orders: INITIAL_ORDERS,
-};
+const BASKET_KEY = "maison-nur-basket-v2";
+const DEMO_DATA_KEY = "maison-nur-demo-v2";
 
-export function ShopProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<StoredState>(defaultState);
-  const [loaded, setLoaded] = useState(false);
+type Basket = { cart: CartLine[]; favorites: string[] };
+type DemoData = { products: Product[]; orders: Order[]; quotes: QuoteRequest[] };
+
+function readStorage<T>(key: string): Partial<T> | null {
+  try {
+    const raw = window.localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as Partial<T>) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeStorage(key: string, value: unknown) {
+  try {
+    window.localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Stockage plein ou désactivé : la boutique reste utilisable sans persistance.
+  }
+}
+
+/** Référence locale du type CMD-2026-01007 (mode démo uniquement). */
+function nextLocalReference(prefix: "CMD" | "DEV", existing: { reference: string }[]) {
+  const year = new Date().getFullYear();
+  const highest = existing.reduce((max, item) => {
+    const number = Number(item.reference.split("-").at(-1));
+    return Number.isFinite(number) ? Math.max(max, number) : max;
+  }, 1000);
+  return `${prefix}-${year}-${String(highest + 1).padStart(5, "0")}`;
+}
+
+const localId = () =>
+  typeof crypto !== "undefined" && "randomUUID" in crypto
+    ? crypto.randomUUID()
+    : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+
+export function ShopProvider({
+  children,
+  initialProducts,
+}: {
+  children: ReactNode;
+  /** Catalogue chargé côté serveur (SSR) ; null si indisponible. */
+  initialProducts?: Product[] | null;
+}) {
+  const mode: DataMode = isSupabaseConfigured ? "supabase" : "local";
+  const serverCatalog = mode === "supabase" ? (initialProducts ?? null) : null;
+
+  const [products, setProducts] = useState<Product[]>(
+    mode === "local" ? INITIAL_PRODUCTS : (serverCatalog ?? []),
+  );
+  const [catalogStatus, setCatalogStatus] = useState<LoadStatus>(
+    mode === "local" || serverCatalog ? "ready" : "loading",
+  );
+  const [cart, setCart] = useState<CartLine[]>([]);
+  const [favorites, setFavorites] = useState<string[]>([]);
+  const [orders, setOrders] = useState<Order[]>(mode === "local" ? DEMO_ORDERS : []);
+  const [quotes, setQuotes] = useState<QuoteRequest[]>(mode === "local" ? DEMO_QUOTES : []);
+  const [adminStatus, setAdminStatus] = useState<LoadStatus>(mode === "local" ? "ready" : "idle");
+  const [adminError, setAdminError] = useState<string | null>(null);
+  const [hydrated, setHydrated] = useState(false);
+
+  // Accès synchrone à l'état courant pour les mises à jour optimistes.
+  const productsRef = useRef(products);
+  productsRef.current = products;
+  const ordersRef = useRef(orders);
+  ordersRef.current = orders;
+  const quotesRef = useRef(quotes);
+  quotesRef.current = quotes;
+
+  // Chargement depuis le navigateur après l'hydratation (jamais côté serveur).
+  useEffect(() => {
+    const basket = readStorage<Basket>(BASKET_KEY);
+    if (Array.isArray(basket?.cart)) setCart(basket.cart);
+    if (Array.isArray(basket?.favorites)) setFavorites(basket.favorites);
+    if (mode === "local") {
+      const demo = readStorage<DemoData>(DEMO_DATA_KEY);
+      if (Array.isArray(demo?.products)) setProducts(demo.products);
+      if (Array.isArray(demo?.orders)) setOrders(demo.orders);
+      if (Array.isArray(demo?.quotes)) setQuotes(demo.quotes);
+    }
+    setHydrated(true);
+  }, [mode]);
 
   useEffect(() => {
+    if (hydrated) writeStorage(BASKET_KEY, { cart, favorites } satisfies Basket);
+  }, [hydrated, cart, favorites]);
+
+  useEffect(() => {
+    if (hydrated && mode === "local") {
+      writeStorage(DEMO_DATA_KEY, { products, orders, quotes } satisfies DemoData);
+    }
+  }, [hydrated, mode, products, orders, quotes]);
+
+  const loadCatalog = useCallback(async () => {
+    setCatalogStatus("loading");
     try {
-      const saved = window.localStorage.getItem(STORAGE_KEY);
-      if (saved) setState({ ...defaultState, ...(JSON.parse(saved) as Partial<StoredState>) });
-    } catch {
-      // The shop remains usable when browser storage is unavailable.
-    } finally {
-      setLoaded(true);
+      setProducts(await api.fetchProducts());
+      setCatalogStatus("ready");
+    } catch (error) {
+      console.error("Chargement du catalogue impossible", error);
+      setCatalogStatus("error");
     }
   }, []);
 
+  // Catalogue non reçu du serveur (erreur SSR ou premier rendu client) : on le charge ici.
   useEffect(() => {
-    if (loaded) window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-  }, [loaded, state]);
+    if (mode === "supabase" && !serverCatalog) void loadCatalog();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- une seule fois au montage
+  }, []);
 
+  // ---------------------------------------------------------------- Panier
   const addToCart = useCallback((productId: string, quantity = 1) => {
-    setState((current) => {
-      const existing = current.cart.find((line) => line.productId === productId);
-      return {
-        ...current,
-        cart: existing
-          ? current.cart.map((line) =>
-              line.productId === productId ? { ...line, quantity: line.quantity + quantity } : line,
-            )
-          : [...current.cart, { productId, quantity }],
-      };
+    setCart((current) => {
+      const existing = current.find((line) => line.productId === productId);
+      return existing
+        ? current.map((line) =>
+            line.productId === productId
+              ? { ...line, quantity: Math.min(20, line.quantity + quantity) }
+              : line,
+          )
+        : [...current, { productId, quantity: Math.min(20, quantity) }];
     });
   }, []);
 
   const updateQuantity = useCallback((productId: string, quantity: number) => {
-    setState((current) => ({
-      ...current,
-      cart:
-        quantity <= 0
-          ? current.cart.filter((line) => line.productId !== productId)
-          : current.cart.map((line) =>
-              line.productId === productId ? { ...line, quantity } : line,
-            ),
-    }));
+    setCart((current) =>
+      quantity <= 0
+        ? current.filter((line) => line.productId !== productId)
+        : current.map((line) =>
+            line.productId === productId ? { ...line, quantity: Math.min(20, quantity) } : line,
+          ),
+    );
   }, []);
 
   const removeFromCart = useCallback((productId: string) => {
-    setState((current) => ({
-      ...current,
-      cart: current.cart.filter((line) => line.productId !== productId),
-    }));
+    setCart((current) => current.filter((line) => line.productId !== productId));
   }, []);
 
   const toggleFavorite = useCallback((productId: string) => {
-    setState((current) => ({
-      ...current,
-      favorites: current.favorites.includes(productId)
-        ? current.favorites.filter((id) => id !== productId)
-        : [...current.favorites, productId],
-    }));
+    setFavorites((current) =>
+      current.includes(productId)
+        ? current.filter((id) => id !== productId)
+        : [...current, productId],
+    );
   }, []);
 
-  const addProduct = useCallback((product: Product) => {
-    setState((current) => ({ ...current, products: [product, ...current.products] }));
-  }, []);
-  const updateProduct = useCallback((product: Product) => {
-    setState((current) => ({
-      ...current,
-      products: current.products.map((item) => (item.id === product.id ? product : item)),
-    }));
-  }, []);
-  const deleteProduct = useCallback((productId: string) => {
-    setState((current) => ({
-      ...current,
-      products: current.products.filter((item) => item.id !== productId),
-      cart: current.cart.filter((line) => line.productId !== productId),
-      favorites: current.favorites.filter((id) => id !== productId),
-    }));
-  }, []);
-
-  const createOrder = useCallback(
-    (customer: Customer) => {
-      if (!state.cart.length) return undefined;
-      const items = state.cart.flatMap((line) => {
-        const product = state.products.find((item) => item.id === line.productId);
-        return product
-          ? [
-              {
-                productId: product.id,
-                title: product.title,
-                quantity: line.quantity,
-                price: product.price,
-              },
-            ]
-          : [];
-      });
-      const order: Order = {
-        id: `CMD-${Date.now().toString().slice(-6)}`,
-        customer,
-        items,
-        total: items.reduce((sum, item) => sum + item.price * item.quantity, 0),
-        status: "En attente",
-        createdAt: new Date().toISOString().slice(0, 10),
-        type: "Commande",
-      };
-      setState((current) => ({ ...current, orders: [order, ...current.orders], cart: [] }));
-      return order;
-    },
-    [state.cart, state.products],
+  /** Lignes valides : produit encore au catalogue et vendu en taille standard. */
+  const validCart = useMemo(
+    () =>
+      cart.filter((line) =>
+        products.some(
+          (product) =>
+            product.id === line.productId && product.allowStandard && product.stock !== "Rupture",
+        ),
+      ),
+    [cart, products],
   );
 
-  const createQuote = useCallback((product: Product, customer: Customer, notes: string) => {
-    const quote: Order = {
-      id: `DEV-${Date.now().toString().slice(-6)}`,
-      customer,
-      items: [{ productId: product.id, title: product.title, quantity: 1, price: product.price }],
-      total: product.price,
-      status: "En attente",
-      createdAt: new Date().toISOString().slice(0, 10),
-      type: "Devis",
-      notes,
-    };
-    setState((current) => ({ ...current, orders: [quote, ...current.orders] }));
-    return quote;
-  }, []);
+  // ------------------------------------------------------------- Catalogue
+  const saveProduct = useCallback(
+    async (product: Product, isNew: boolean) => {
+      if (isNew) {
+        const saved = mode === "supabase" ? await api.createProduct(product) : product;
+        setProducts((current) => [saved, ...current]);
+        return;
+      }
+      const previous = productsRef.current;
+      setProducts((current) => current.map((item) => (item.id === product.id ? product : item)));
+      if (mode === "local") return;
+      try {
+        const saved = await api.updateProduct(product);
+        setProducts((current) => current.map((item) => (item.id === saved.id ? saved : item)));
+      } catch (error) {
+        setProducts(previous);
+        throw error;
+      }
+    },
+    [mode],
+  );
 
-  const createInquiry = useCallback((customer: Customer, notes: string) => {
-    const inquiry: Order = {
-      id: `DEV-${Date.now().toString().slice(-6)}`,
-      customer,
-      items: [],
-      total: 0,
-      status: "En attente",
-      createdAt: new Date().toISOString().slice(0, 10),
-      type: "Devis",
-      notes,
-    };
-    setState((current) => ({ ...current, orders: [inquiry, ...current.orders] }));
-    return inquiry;
-  }, []);
+  const deleteProduct = useCallback(
+    async (productId: string) => {
+      const previous = productsRef.current;
+      setProducts((current) => current.filter((item) => item.id !== productId));
+      setCart((current) => current.filter((line) => line.productId !== productId));
+      setFavorites((current) => current.filter((id) => id !== productId));
+      if (mode === "local") return;
+      try {
+        await api.deleteProduct(productId);
+      } catch (error) {
+        setProducts(previous);
+        throw error;
+      }
+    },
+    [mode],
+  );
 
-  const updateOrderStatus = useCallback((orderId: string, status: OrderStatus) => {
-    setState((current) => ({
-      ...current,
-      orders: current.orders.map((order) => (order.id === orderId ? { ...order, status } : order)),
-    }));
-  }, []);
+  const importStarterCatalog = useCallback(async () => {
+    if (mode === "local") {
+      setProducts(INITIAL_PRODUCTS);
+      return;
+    }
+    await api.importProducts(INITIAL_PRODUCTS);
+    setProducts(await api.fetchProducts());
+    setCatalogStatus("ready");
+  }, [mode]);
 
-  const resetDemo = useCallback(() => setState(defaultState), []);
+  // ------------------------------------------------- Commandes et devis
+  const placeOrder = useCallback(
+    async (input: CheckoutInput) => {
+      if (!validCart.length) throw new Error("Votre panier est vide.");
+      let reference: string;
+      if (mode === "supabase") {
+        reference = await api.placeOrder(input, validCart);
+      } else {
+        const items = validCart.flatMap((line) => {
+          const product = products.find((item) => item.id === line.productId);
+          return product
+            ? [
+                {
+                  productId: product.id,
+                  title: product.title,
+                  quantity: line.quantity,
+                  price: product.price,
+                },
+              ]
+            : [];
+        });
+        reference = nextLocalReference("CMD", ordersRef.current);
+        const order: Order = {
+          id: localId(),
+          reference,
+          customer: input.customer,
+          items,
+          total: items.reduce((sum, item) => sum + item.price * item.quantity, 0),
+          status: "En attente",
+          notes: input.notes,
+          adminNotes: null,
+          createdAt: new Date().toISOString(),
+        };
+        setOrders((current) => [order, ...current]);
+      }
+      setCart([]);
+      return reference;
+    },
+    [mode, products, validCart],
+  );
+
+  const submitQuote = useCallback(
+    async (input: QuoteInput) => {
+      if (mode === "supabase") return api.submitQuote(input);
+      const product = input.productId
+        ? products.find((item) => item.id === input.productId)
+        : undefined;
+      const now = new Date().toISOString();
+      const reference = nextLocalReference("DEV", quotesRef.current);
+      const quote: QuoteRequest = {
+        id: localId(),
+        reference,
+        source: input.source,
+        productId: product?.id ?? null,
+        productTitle: product?.title ?? null,
+        productCategory: product?.category ?? input.productCategory,
+        widthCm: input.widthCm,
+        heightCm: input.heightCm,
+        depthCm: input.depthCm,
+        material: input.material,
+        budget: input.budget,
+        notes: input.notes,
+        customer: input.customer,
+        quotedPrice: null,
+        adminNotes: null,
+        status: "En attente",
+        createdAt: now,
+        updatedAt: now,
+      };
+      setQuotes((current) => [quote, ...current]);
+      return reference;
+    },
+    [mode, products],
+  );
+
+  // ------------------------------------------------------- Administration
+  const refreshAdminData = useCallback(async () => {
+    if (mode === "local") return;
+    setAdminStatus("loading");
+    setAdminError(null);
+    try {
+      const [nextOrders, nextQuotes] = await Promise.all([api.fetchOrders(), api.fetchQuotes()]);
+      setOrders(nextOrders);
+      setQuotes(nextQuotes);
+      setAdminStatus("ready");
+    } catch (error) {
+      setAdminError(error instanceof Error ? error.message : "Chargement impossible.");
+      setAdminStatus("error");
+    }
+  }, [mode]);
+
+  const clearAdminData = useCallback(() => {
+    if (mode === "local") return;
+    setOrders([]);
+    setQuotes([]);
+    setAdminStatus("idle");
+  }, [mode]);
+
+  const updateOrder = useCallback(
+    async (orderId: string, patch: OrderPatch) => {
+      const previous = ordersRef.current;
+      setOrders((current) =>
+        current.map((order) => (order.id === orderId ? { ...order, ...patch } : order)),
+      );
+      if (mode === "local") return;
+      try {
+        const saved = await api.updateOrder(orderId, patch);
+        setOrders((current) => current.map((order) => (order.id === saved.id ? saved : order)));
+      } catch (error) {
+        setOrders(previous);
+        throw error;
+      }
+    },
+    [mode],
+  );
+
+  const updateQuote = useCallback(
+    async (quoteId: string, patch: QuotePatch) => {
+      const previous = quotesRef.current;
+      const updatedAt = new Date().toISOString();
+      setQuotes((current) =>
+        current.map((quote) => (quote.id === quoteId ? { ...quote, ...patch, updatedAt } : quote)),
+      );
+      if (mode === "local") return;
+      try {
+        const saved = await api.updateQuote(quoteId, patch);
+        setQuotes((current) => current.map((quote) => (quote.id === saved.id ? saved : quote)));
+      } catch (error) {
+        setQuotes(previous);
+        throw error;
+      }
+    },
+    [mode],
+  );
+
+  const resetDemo = useCallback(() => {
+    if (mode !== "local") return;
+    setProducts(INITIAL_PRODUCTS);
+    setOrders(DEMO_ORDERS);
+    setQuotes(DEMO_QUOTES);
+    setCart([]);
+    setFavorites([]);
+  }, [mode]);
 
   const value = useMemo<ShopContextValue>(
     () => ({
-      ...state,
-      cartCount: state.cart.reduce((sum, line) => sum + line.quantity, 0),
+      mode,
+      products,
+      catalogStatus,
+      reloadCatalog: loadCatalog,
+      cart: validCart,
+      favorites,
+      cartCount: validCart.reduce((sum, line) => sum + line.quantity, 0),
+      orders,
+      quotes,
+      adminStatus,
+      adminError,
       addToCart,
       updateQuantity,
       removeFromCart,
       toggleFavorite,
-      addProduct,
-      updateProduct,
+      saveProduct,
       deleteProduct,
-      createOrder,
-      createQuote,
-      createInquiry,
-      updateOrderStatus,
+      importStarterCatalog,
+      placeOrder,
+      submitQuote,
+      refreshAdminData,
+      clearAdminData,
+      updateOrder,
+      updateQuote,
       resetDemo,
     }),
     [
-      state,
+      mode,
+      products,
+      catalogStatus,
+      loadCatalog,
+      validCart,
+      favorites,
+      orders,
+      quotes,
+      adminStatus,
+      adminError,
       addToCart,
       updateQuantity,
       removeFromCart,
       toggleFavorite,
-      addProduct,
-      updateProduct,
+      saveProduct,
       deleteProduct,
-      createOrder,
-      createQuote,
-      createInquiry,
-      updateOrderStatus,
+      importStarterCatalog,
+      placeOrder,
+      submitQuote,
+      refreshAdminData,
+      clearAdminData,
+      updateOrder,
+      updateQuote,
       resetDemo,
     ],
   );

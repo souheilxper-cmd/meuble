@@ -1,9 +1,11 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState } from "react";
 import {
   ArrowRight,
   Check,
+  Copy,
   Heart,
-  Maximize2,
+  MessageCircle,
+  PencilRuler,
   Ruler,
   ShieldCheck,
   ShoppingBag,
@@ -11,11 +13,18 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
+import { QuoteRequestForm } from "@/components/storefront/quote-request-form";
 import { formatPrice, type Product } from "@/data/products";
+import { whatsappUrl } from "@/lib/contact";
+import { SHOP } from "@/lib/site";
 import { useShop } from "@/store/shop";
 import { cn } from "@/lib/utils";
+
+type Mode = "standard" | "custom";
+type View = "details" | "quote" | "sent";
+
+const defaultMode = (product: Product | null): Mode =>
+  product && !product.allowStandard ? "custom" : "standard";
 
 export function ProductDetails({
   product,
@@ -24,33 +33,40 @@ export function ProductDetails({
   product: Product | null;
   onClose: () => void;
 }) {
-  const { addToCart, createQuote, favorites, toggleFavorite } = useShop();
-  const [quoteOpen, setQuoteOpen] = useState(false);
-  const [sent, setSent] = useState(false);
+  const { addToCart, favorites, toggleFavorite } = useShop();
+  const [mode, setMode] = useState<Mode>(defaultMode(product));
+  const [view, setView] = useState<View>("details");
+  const [reference, setReference] = useState<string | null>(null);
   const favorite = product ? favorites.includes(product.id) : false;
 
   useEffect(() => {
-    setQuoteOpen(false);
-    setSent(false);
+    setMode(defaultMode(product));
+    setView("details");
+    setReference(null);
+    // Réinitialiser uniquement quand on ouvre un autre produit.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [product?.id]);
 
   if (!product) return null;
 
-  const submitQuote = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    createQuote(
-      product,
-      {
-        name: String(data.get("name")),
-        email: String(data.get("email")),
-        phone: String(data.get("phone")),
-        address: String(data.get("address")),
-      },
-      `${String(data.get("dimensions"))} — ${String(data.get("notes"))}`,
-    );
-    setSent(true);
-    toast.success("Votre demande de devis a bien été enregistrée");
+  const bothModes = product.allowStandard && product.allowCustom;
+  const outOfStock = product.stock === "Rupture";
+  const shopWhatsApp =
+    reference && SHOP.whatsapp
+      ? whatsappUrl(
+          SHOP.whatsapp,
+          `Bonjour, je viens d'envoyer la demande de devis ${reference} pour ${product.title} sur-mesure.`,
+        )
+      : null;
+
+  const copyReference = async () => {
+    if (!reference) return;
+    try {
+      await navigator.clipboard.writeText(reference);
+      toast.success("Référence copiée");
+    } catch {
+      toast.error("Copie impossible, notez la référence : " + reference);
+    }
   };
 
   return (
@@ -65,7 +81,7 @@ export function ProductDetails({
         aria-label={`Détails de ${product.title}`}
       >
         <div className="grid lg:grid-cols-[1.05fr_1fr]">
-          <div className="relative min-h-[300px] overflow-hidden bg-card lg:min-h-[640px]">
+          <div className="relative min-h-[260px] overflow-hidden bg-card lg:min-h-[640px]">
             <img
               src={product.image}
               alt={product.title}
@@ -76,10 +92,70 @@ export function ProductDetails({
             </span>
           </div>
           <div className="p-6 sm:p-9 lg:p-10">
-            {!quoteOpen ? (
+            {view === "sent" && reference ? (
+              <div className="flex h-full min-h-[420px] flex-col items-center justify-center text-center">
+                <span className="grid h-16 w-16 place-items-center rounded-full bg-primary text-primary-foreground">
+                  <Check className="h-7 w-7" />
+                </span>
+                <DialogTitle className="mt-6 font-display text-4xl uppercase">
+                  Demande envoyée
+                </DialogTitle>
+                <DialogDescription className="mt-3 max-w-sm text-sm leading-6">
+                  Notre atelier étudie votre projet et vous recontacte sous 24 h ouvrées par
+                  téléphone ou WhatsApp avec votre devis.
+                </DialogDescription>
+                <div className="mt-6 rounded-2xl border border-border bg-card px-6 py-4">
+                  <p className="text-[9px] font-bold uppercase tracking-[0.2em] text-muted-foreground">
+                    Votre référence
+                  </p>
+                  <p className="mt-1 font-display text-3xl font-bold tracking-wide">{reference}</p>
+                  <button
+                    type="button"
+                    onClick={copyReference}
+                    className="mx-auto mt-2 flex cursor-pointer items-center gap-1.5 text-[10px] font-bold text-primary hover:text-foreground"
+                  >
+                    <Copy className="h-3 w-3" /> Copier
+                  </button>
+                </div>
+                <div className="mt-7 flex flex-wrap justify-center gap-2">
+                  {shopWhatsApp && (
+                    <a
+                      href={shopWhatsApp}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="pill-button border border-border"
+                    >
+                      <MessageCircle className="h-4 w-4" /> Nous écrire sur WhatsApp
+                    </a>
+                  )}
+                  <button
+                    type="button"
+                    onClick={onClose}
+                    className="pill-button bg-espresso text-espresso-foreground"
+                  >
+                    Continuer ma visite
+                  </button>
+                </div>
+              </div>
+            ) : view === "quote" ? (
+              <>
+                <DialogTitle className="sr-only">Devis sur-mesure — {product.title}</DialogTitle>
+                <DialogDescription className="sr-only">
+                  Formulaire de demande de devis sur-mesure
+                </DialogDescription>
+                <QuoteRequestForm
+                  product={product}
+                  onBack={() => setView("details")}
+                  onSubmitted={(ref) => {
+                    setReference(ref);
+                    setView("sent");
+                  }}
+                />
+              </>
+            ) : (
               <>
                 <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-primary">
-                  Collection Maison Nūr
+                  Collection {SHOP.name}
                 </p>
                 <DialogTitle className="mt-3 font-display text-5xl font-bold uppercase leading-none tracking-tight">
                   {product.title}
@@ -87,171 +163,192 @@ export function ProductDetails({
                 <DialogDescription className="mt-5 text-sm leading-7 text-muted-foreground">
                   {product.description}
                 </DialogDescription>
-                <div className="mt-6 flex items-end justify-between gap-4 border-y border-border py-5">
-                  <div>
-                    <p className="text-[10px] uppercase tracking-widest text-muted-foreground">
-                      À partir de
-                    </p>
-                    <p className="mt-1 text-2xl font-extrabold">{formatPrice(product.price)}</p>
+
+                {bothModes && (
+                  <div
+                    role="radiogroup"
+                    aria-label="Type de commande"
+                    className="mt-6 grid grid-cols-2 rounded-full border border-border bg-card p-1"
+                  >
+                    {(
+                      [
+                        ["standard", "Taille standard"],
+                        ["custom", "Sur-mesure"],
+                      ] as const
+                    ).map(([value, label]) => (
+                      <button
+                        key={value}
+                        type="button"
+                        role="radio"
+                        aria-checked={mode === value}
+                        onClick={() => setMode(value)}
+                        className={cn(
+                          "cursor-pointer rounded-full px-4 py-2.5 text-[11px] font-bold transition-colors",
+                          mode === value
+                            ? "bg-espresso text-espresso-foreground"
+                            : "text-muted-foreground hover:text-foreground",
+                        )}
+                      >
+                        {label}
+                      </button>
+                    ))}
                   </div>
-                  <span className="rounded-full bg-secondary px-3 py-1.5 text-[10px] font-bold">
-                    {product.stock}
-                  </span>
-                </div>
-                <div className="mt-6 space-y-4">
-                  <div className="flex gap-3">
-                    <Ruler className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-                    <div>
-                      <p className="text-xs font-bold">Dimensions</p>
-                      <p className="mt-1 text-xs text-muted-foreground">{product.dimensions}</p>
+                )}
+
+                {mode === "standard" ? (
+                  <>
+                    <div className="mt-6 flex items-end justify-between gap-4 border-y border-border py-5">
+                      <div>
+                        <p className="text-[10px] uppercase tracking-widest text-muted-foreground">
+                          Prix taille standard
+                        </p>
+                        <p className="mt-1 text-2xl font-extrabold">{formatPrice(product.price)}</p>
+                      </div>
+                      <span
+                        className={cn(
+                          "rounded-full px-3 py-1.5 text-[10px] font-bold",
+                          outOfStock ? "bg-destructive/10 text-destructive" : "bg-secondary",
+                        )}
+                      >
+                        {product.stock}
+                      </span>
                     </div>
-                  </div>
-                  <div className="flex gap-3">
-                    <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-                    <div>
-                      <p className="text-xs font-bold">Matériaux & finitions</p>
-                      <div className="mt-2 flex flex-wrap gap-2">
-                        {product.materials.map((material) => (
-                          <span
-                            key={material}
-                            className="rounded-full bg-card px-3 py-1.5 text-[10px] font-semibold"
-                          >
-                            {material}
-                          </span>
-                        ))}
+                    <div className="mt-6 space-y-4">
+                      <div className="flex gap-3">
+                        <Ruler className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                        <div>
+                          <p className="text-xs font-bold">Dimensions standard</p>
+                          <p className="mt-1 text-xs text-muted-foreground">{product.dimensions}</p>
+                        </div>
+                      </div>
+                      <div className="flex gap-3">
+                        <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                        <div>
+                          <p className="text-xs font-bold">Matériaux & finitions</p>
+                          <div className="mt-2 flex flex-wrap gap-2">
+                            {product.materials.map((material) => (
+                              <span
+                                key={material}
+                                className="rounded-full bg-card px-3 py-1.5 text-[10px] font-semibold"
+                              >
+                                {material}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                  <div className="flex gap-3">
-                    <Maximize2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-                    <div>
-                      <p className="text-xs font-bold">Personnalisation</p>
-                      <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                        Dimensions, teintes et finitions adaptées à votre intérieur.
-                      </p>
+                    <div className="mt-8 grid grid-cols-[1fr_auto] gap-2">
+                      <button
+                        type="button"
+                        disabled={outOfStock}
+                        onClick={() => {
+                          addToCart(product.id);
+                          toast.success(`${product.title} ajouté au panier`);
+                        }}
+                        className="pill-button bg-primary text-primary-foreground hover:bg-espresso disabled:opacity-40"
+                      >
+                        <ShoppingBag className="h-4 w-4" />
+                        {outOfStock ? "Indisponible" : "Ajouter au panier"}
+                      </button>
+                      <FavoriteButton
+                        active={favorite}
+                        onClick={() => toggleFavorite(product.id)}
+                      />
                     </div>
-                  </div>
-                </div>
-                <div className="mt-8 grid grid-cols-[1fr_auto] gap-2">
-                  <button
-                    type="button"
-                    disabled={product.stock === "Rupture"}
-                    onClick={() => {
-                      addToCart(product.id);
-                      toast.success(`${product.title} ajouté au panier`);
-                    }}
-                    className="pill-button bg-primary text-primary-foreground hover:bg-espresso disabled:opacity-40"
-                  >
-                    <ShoppingBag className="h-4 w-4" /> Ajouter au panier
-                  </button>
-                  <button
-                    type="button"
-                    aria-label="Ajouter aux favoris"
-                    onClick={() => toggleFavorite(product.id)}
-                    className={cn(
-                      "grid h-12 w-12 cursor-pointer place-items-center rounded-full border border-border",
-                      favorite && "border-primary bg-primary text-primary-foreground",
+                    {product.allowCustom && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMode("custom");
+                          setView("quote");
+                        }}
+                        className="mt-3 flex w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-border px-5 py-3.5 text-xs font-bold transition-colors hover:bg-card"
+                      >
+                        Autres dimensions ? Demander un devis <ArrowRight className="h-4 w-4" />
+                      </button>
                     )}
-                  >
-                    <Heart className={cn("h-4 w-4", favorite && "fill-current")} />
-                  </button>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setQuoteOpen(true)}
-                  className="mt-3 flex w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-border px-5 py-3.5 text-xs font-bold transition-colors hover:bg-card"
-                >
-                  Commander sur mesure / Demander un devis <ArrowRight className="h-4 w-4" />
-                </button>
+                  </>
+                ) : (
+                  <>
+                    <div className="mt-6 flex items-end justify-between gap-4 border-y border-border py-5">
+                      <div>
+                        <p className="text-[10px] uppercase tracking-widest text-muted-foreground">
+                          Sur-mesure
+                        </p>
+                        <p className="mt-1 text-2xl font-extrabold">Prix sur devis</p>
+                      </div>
+                      <span className="text-right text-[10px] text-muted-foreground">
+                        À titre indicatif
+                        <br />
+                        <strong className="text-foreground">
+                          dès {formatPrice(product.price)}
+                        </strong>
+                      </span>
+                    </div>
+                    <ol className="mt-6 space-y-4">
+                      {[
+                        [
+                          "Vos dimensions",
+                          "Largeur, hauteur et profondeur adaptées à votre pièce.",
+                        ],
+                        ["Votre finition", "Chêne, noyer, laqué… choisissez votre matière."],
+                        [
+                          "Votre devis sous 24 h",
+                          "Gratuit, par téléphone ou WhatsApp, sans engagement.",
+                        ],
+                      ].map(([title, text], index) => (
+                        <li key={title} className="flex gap-3">
+                          <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-card text-[10px] font-extrabold text-primary">
+                            {index + 1}
+                          </span>
+                          <div>
+                            <p className="text-xs font-bold">{title}</p>
+                            <p className="mt-1 text-xs text-muted-foreground">{text}</p>
+                          </div>
+                        </li>
+                      ))}
+                    </ol>
+                    <div className="mt-8 grid grid-cols-[1fr_auto] gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setView("quote")}
+                        className="pill-button bg-primary text-primary-foreground hover:bg-espresso"
+                      >
+                        <PencilRuler className="h-4 w-4" /> Demander mon devis
+                      </button>
+                      <FavoriteButton
+                        active={favorite}
+                        onClick={() => toggleFavorite(product.id)}
+                      />
+                    </div>
+                  </>
+                )}
                 <p className="mt-5 flex items-center justify-center gap-2 text-[10px] text-muted-foreground">
                   <ShieldCheck className="h-3.5 w-3.5" /> Garantie 5 ans · Livraison et installation
                 </p>
-              </>
-            ) : sent ? (
-              <div className="flex h-full min-h-[400px] flex-col items-center justify-center text-center">
-                <span className="grid h-16 w-16 place-items-center rounded-full bg-primary text-primary-foreground">
-                  <Check className="h-7 w-7" />
-                </span>
-                <DialogTitle className="mt-6 font-display text-4xl uppercase">
-                  Demande envoyée
-                </DialogTitle>
-                <DialogDescription className="mt-4 max-w-sm text-sm leading-6">
-                  Notre atelier vous contactera sous 24 h ouvrées pour affiner votre projet et
-                  établir votre devis.
-                </DialogDescription>
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="pill-button mt-8 bg-espresso text-espresso-foreground"
-                >
-                  Continuer ma visite
-                </button>
-              </div>
-            ) : (
-              <>
-                <button
-                  type="button"
-                  onClick={() => setQuoteOpen(false)}
-                  className="cursor-pointer text-[11px] font-bold text-muted-foreground hover:text-primary"
-                >
-                  ← Retour au produit
-                </button>
-                <DialogTitle className="mt-5 font-display text-4xl uppercase">
-                  Votre projet sur mesure
-                </DialogTitle>
-                <DialogDescription className="mt-3 text-xs leading-5">
-                  Parlez-nous de vos envies pour {product.title}. Réponse de notre atelier sous 24 h
-                  ouvrées.
-                </DialogDescription>
-                <form onSubmit={submitQuote} className="mt-6 grid gap-3 sm:grid-cols-2">
-                  <Input
-                    name="name"
-                    required
-                    placeholder="Nom complet *"
-                    className="h-11 rounded-xl bg-card"
-                  />
-                  <Input
-                    name="phone"
-                    required
-                    type="tel"
-                    placeholder="Téléphone *"
-                    className="h-11 rounded-xl bg-card"
-                  />
-                  <Input
-                    name="email"
-                    required
-                    type="email"
-                    placeholder="E-mail *"
-                    className="h-11 rounded-xl bg-card sm:col-span-2"
-                  />
-                  <Input
-                    name="address"
-                    placeholder="Ville"
-                    className="h-11 rounded-xl bg-card sm:col-span-2"
-                  />
-                  <Input
-                    name="dimensions"
-                    required
-                    placeholder="Dimensions souhaitées *"
-                    className="h-11 rounded-xl bg-card sm:col-span-2"
-                  />
-                  <Textarea
-                    name="notes"
-                    placeholder="Finitions, contraintes, délai..."
-                    className="min-h-24 rounded-xl bg-card sm:col-span-2"
-                  />
-                  <button
-                    type="submit"
-                    className="pill-button bg-primary text-primary-foreground sm:col-span-2"
-                  >
-                    Envoyer ma demande <ArrowRight className="h-4 w-4" />
-                  </button>
-                </form>
               </>
             )}
           </div>
         </div>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function FavoriteButton({ active, onClick }: { active: boolean; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      aria-label={active ? "Retirer des favoris" : "Ajouter aux favoris"}
+      aria-pressed={active}
+      onClick={onClick}
+      className={cn(
+        "grid h-12 w-12 cursor-pointer place-items-center rounded-full border border-border",
+        active && "border-primary bg-primary text-primary-foreground",
+      )}
+    >
+      <Heart className={cn("h-4 w-4", active && "fill-current")} />
+    </button>
   );
 }

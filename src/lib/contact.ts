@@ -1,0 +1,87 @@
+import { formatPrice } from "@/data/products";
+import type { Order, QuoteRequest } from "@/data/orders";
+import { SHOP } from "@/lib/site";
+
+export const digitsOf = (value: string) => value.replace(/\D/g, "");
+
+/**
+ * Normalise un numéro au format international sans « + » (ex. 21622418630).
+ * Un numéro tunisien à 8 chiffres reçoit l'indicatif 216.
+ */
+export function toInternationalNumber(phone: string, defaultCountryCode = "216"): string | null {
+  let digits = digitsOf(phone);
+  if (digits.startsWith("00")) digits = digits.slice(2);
+  if (digits.length === 8) digits = `${defaultCountryCode}${digits}`;
+  return digits.length >= 10 && digits.length <= 15 ? digits : null;
+}
+
+export function whatsappUrl(phone: string, message: string): string | null {
+  const number = toInternationalNumber(phone);
+  return number ? `https://wa.me/${number}?text=${encodeURIComponent(message)}` : null;
+}
+
+export function telUrl(phone: string): string {
+  const number = toInternationalNumber(phone);
+  return number ? `tel:+${number}` : `tel:${phone.replace(/[^\d+]/g, "")}`;
+}
+
+const cm = (value: number) =>
+  new Intl.NumberFormat("fr-TN", { maximumFractionDigits: 1 }).format(value);
+
+/** « L 280 × H 295 × P 60 cm », en ignorant les valeurs absentes. */
+export function formatCustomDimensions(dimensions: {
+  widthCm: number | null;
+  heightCm: number | null;
+  depthCm: number | null;
+}): string | null {
+  const parts = [
+    dimensions.widthCm != null ? `L ${cm(dimensions.widthCm)}` : null,
+    dimensions.heightCm != null ? `H ${cm(dimensions.heightCm)}` : null,
+    dimensions.depthCm != null ? `P ${cm(dimensions.depthCm)}` : null,
+  ].filter(Boolean);
+  return parts.length ? `${parts.join(" × ")} cm` : null;
+}
+
+const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? name;
+
+/** Message WhatsApp pré-rempli pour répondre à une demande de devis. */
+export function quoteWhatsAppMessage(quote: QuoteRequest): string {
+  const subject = quote.productTitle
+    ? `${quote.productTitle} sur-mesure`
+    : `votre projet${quote.productCategory ? ` (${quote.productCategory})` : ""}`;
+  const dimensions = formatCustomDimensions(quote);
+  const details = [dimensions, quote.material].filter(Boolean).join(", ");
+  const lines = [
+    `Bonjour ${firstName(quote.customer.name)},`,
+    "",
+    `Ici l'atelier ${SHOP.name}, au sujet de votre demande ${quote.reference} pour ${subject}${details ? ` (${details})` : ""}.`,
+  ];
+  if (quote.quotedPrice != null) {
+    lines.push(
+      "",
+      `Notre devis s'élève à ${formatPrice(quote.quotedPrice)}, fabrication, livraison et installation comprises.`,
+      "Souhaitez-vous que nous lancions la fabrication ?",
+    );
+  } else {
+    lines.push("", "Pouvons-nous convenir d'un moment pour affiner les détails de votre projet ?");
+  }
+  lines.push("", "Bien cordialement,", SHOP.name);
+  return lines.join("\n");
+}
+
+/** Message WhatsApp pré-rempli pour confirmer une commande. */
+export function orderWhatsAppMessage(order: Order): string {
+  const items = order.items.map((item) => `• ${item.title} × ${item.quantity}`).join("\n");
+  return [
+    `Bonjour ${firstName(order.customer.name)},`,
+    "",
+    `Merci pour votre commande ${order.reference} chez ${SHOP.name} :`,
+    items,
+    `Total : ${formatPrice(order.total)}`,
+    "",
+    "Nous vous contactons pour convenir de la date de livraison et d'installation.",
+    "",
+    "Bien cordialement,",
+    SHOP.name,
+  ].join("\n");
+}

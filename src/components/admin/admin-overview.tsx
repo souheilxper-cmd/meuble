@@ -1,11 +1,4 @@
-import {
-  ArrowDownRight,
-  ArrowUpRight,
-  Banknote,
-  ClipboardList,
-  PackageOpen,
-  TimerReset,
-} from "lucide-react";
+import { Banknote, ClipboardList, PackageOpen, TimerReset } from "lucide-react";
 import {
   Bar,
   BarChart,
@@ -18,27 +11,60 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { StatusBadge } from "@/components/admin/status-badge";
 import { CATEGORIES, formatPrice } from "@/data/products";
+import type { Order, OrderStatus, QuoteStatus } from "@/data/orders";
+import { formatDate } from "@/lib/format";
 import { useShop } from "@/store/shop";
 
-const monthlyRevenue = [
-  { month: "Juil", revenue: 18400 },
-  { month: "Août", revenue: 22100 },
-  { month: "Sept", revenue: 30800 },
-  { month: "Oct", revenue: 26700 },
-  { month: "Nov", revenue: 38900 },
-  { month: "Déc", revenue: 33750 },
+const MONTHS = [
+  "Janv",
+  "Févr",
+  "Mars",
+  "Avr",
+  "Mai",
+  "Juin",
+  "Juil",
+  "Août",
+  "Sept",
+  "Oct",
+  "Nov",
+  "Déc",
 ];
+const monthKey = (date: Date) => `${date.getFullYear()}-${date.getMonth()}`;
+
+/** Chiffre d'affaires des six derniers mois (commandes non annulées). */
+function revenueByMonth(orders: Order[], now = new Date()) {
+  const months = Array.from({ length: 6 }, (_, index) => {
+    const date = new Date(now.getFullYear(), now.getMonth() - 5 + index, 1);
+    return { key: monthKey(date), month: MONTHS[date.getMonth()] ?? "", revenue: 0 };
+  });
+  for (const order of orders) {
+    const month = months.find((item) => item.key === monthKey(new Date(order.createdAt)));
+    if (month) month.revenue += order.total;
+  }
+  return months;
+}
+
+type Activity = {
+  id: string;
+  reference: string;
+  name: string;
+  createdAt: string;
+  kind: "Commande" | "Devis";
+  amount: number | null;
+  status: OrderStatus | QuoteStatus;
+};
 
 export function AdminOverview() {
-  const { orders, products } = useShop();
-  const validOrders = orders.filter(
-    (order) => order.type === "Commande" && order.status !== "Annulé",
-  );
+  const { orders, quotes: quoteRequests, products } = useShop();
+  const validOrders = orders.filter((order) => order.status !== "Annulé");
   const revenue = validOrders.reduce((sum, order) => sum + order.total, 0);
-  const quotes = orders.filter(
-    (order) => order.type === "Devis" && order.status === "En attente",
-  ).length;
+  const monthlyRevenue = revenueByMonth(validOrders);
+  const thisMonth = monthlyRevenue.at(-1)?.revenue ?? 0;
+  const pendingOrders = orders.filter((order) => order.status === "En attente").length;
+  const quotes = quoteRequests.filter((quote) => quote.status === "En attente").length;
+  const quotesSent = quoteRequests.filter((quote) => quote.status === "Devis envoyé").length;
   const salesByCategory = CATEGORIES.map((category) => ({
     category:
       category === "Porte d'entrée" ? "Portes" : category === "Table TV" ? "Meubles TV" : category,
@@ -54,33 +80,52 @@ export function AdminOverview() {
     {
       label: "Chiffre d'affaires",
       value: formatPrice(revenue),
-      note: "+12,4 % ce mois",
+      note: `${formatPrice(thisMonth)} ce mois-ci`,
       icon: Banknote,
-      up: true,
     },
     {
       label: "Commandes",
       value: String(validOrders.length),
-      note: "+2 cette semaine",
+      note: `${pendingOrders} en attente de confirmation`,
       icon: ClipboardList,
-      up: true,
     },
     {
       label: "Devis en attente",
       value: String(quotes),
-      note: "À traiter sous 24 h",
+      note: quotes
+        ? "À traiter sous 24 h"
+        : `${quotesSent} devis envoyé${quotesSent > 1 ? "s" : ""}`,
       icon: TimerReset,
-      up: false,
     },
     {
       label: "Meilleure catégorie",
       value: best?.value ? best.category : "Cuisine",
       note: best?.value ? formatPrice(best.value) : "0 DT",
       icon: PackageOpen,
-      up: true,
     },
   ];
-  const recent = orders.slice(0, 5);
+  const recent: Activity[] = [
+    ...orders.map((order) => ({
+      id: order.id,
+      reference: order.reference,
+      name: order.customer.name,
+      createdAt: order.createdAt,
+      kind: "Commande" as const,
+      amount: order.total,
+      status: order.status,
+    })),
+    ...quoteRequests.map((quote) => ({
+      id: quote.id,
+      reference: quote.reference,
+      name: quote.customer.name,
+      createdAt: quote.createdAt,
+      kind: "Devis" as const,
+      amount: quote.quotedPrice,
+      status: quote.status,
+    })),
+  ]
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    .slice(0, 6);
 
   return (
     <div className="space-y-6">
@@ -94,23 +139,10 @@ export function AdminOverview() {
               <span className="grid h-10 w-10 place-items-center rounded-xl bg-card text-primary">
                 <stat.icon className="h-4 w-4" />
               </span>
-              {stat.label !== "Devis en attente" && (
-                <span
-                  className={`flex items-center gap-1 text-[9px] font-bold ${stat.up ? "text-success" : "text-muted-foreground"}`}
-                >
-                  {stat.up ? (
-                    <ArrowUpRight className="h-3 w-3" />
-                  ) : (
-                    <ArrowDownRight className="h-3 w-3" />
-                  )}
-                </span>
-              )}
             </div>
             <p className="mt-5 text-[10px] font-semibold text-muted-foreground">{stat.label}</p>
             <p className="mt-1.5 truncate text-2xl font-extrabold tracking-tight">{stat.value}</p>
-            <p className="mt-2 text-[9px] text-muted-foreground">
-              {stat.note || "+2 cette semaine"}
-            </p>
+            <p className="mt-2 text-[9px] text-muted-foreground">{stat.note}</p>
           </article>
         ))}
       </div>
@@ -123,7 +155,7 @@ export function AdminOverview() {
                 Revenus des six derniers mois
               </p>
             </div>
-            <span className="rounded-full bg-card px-3 py-1.5 text-[9px] font-bold">2026</span>
+            <span className="rounded-full bg-card px-3 py-1.5 text-[9px] font-bold">6 mois</span>
           </div>
           <div className="mt-6 h-[280px] w-full">
             <ResponsiveContainer width="100%" height="100%">
@@ -223,21 +255,21 @@ export function AdminOverview() {
               </tr>
             </thead>
             <tbody>
-              {recent.map((order) => (
-                <tr key={order.id} className="border-b border-border/60 last:border-0">
-                  <td className="px-6 py-4 text-[11px] font-bold">{order.id}</td>
+              {recent.map((item) => (
+                <tr key={item.id} className="border-b border-border/60 last:border-0">
+                  <td className="px-6 py-4 text-[11px] font-bold">{item.reference}</td>
                   <td className="px-4 py-4">
-                    <p className="text-[11px] font-bold">{order.customer.name}</p>
-                    <p className="mt-1 text-[9px] text-muted-foreground">{order.createdAt}</p>
+                    <p className="text-[11px] font-bold">{item.name}</p>
+                    <p className="mt-1 text-[9px] text-muted-foreground">
+                      {formatDate(item.createdAt)}
+                    </p>
                   </td>
-                  <td className="px-4 py-4 text-[10px]">{order.type}</td>
+                  <td className="px-4 py-4 text-[10px]">{item.kind}</td>
                   <td className="px-4 py-4 text-[11px] font-bold">
-                    {order.total ? formatPrice(order.total) : "À chiffrer"}
+                    {item.amount != null ? formatPrice(item.amount) : "À chiffrer"}
                   </td>
                   <td className="px-6 py-4 text-right">
-                    <span className="rounded-full bg-card px-3 py-1.5 text-[9px] font-bold">
-                      {order.status}
-                    </span>
+                    <StatusBadge status={item.status} />
                   </td>
                 </tr>
               ))}
