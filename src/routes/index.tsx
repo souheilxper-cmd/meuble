@@ -14,13 +14,11 @@ import {
 } from "lucide-react";
 import { StorefrontShell } from "@/components/storefront/storefront-shell";
 import { CategoryCard } from "@/components/storefront/category-card";
-import { ProductCard } from "@/components/storefront/product-card";
+import { ProductCard, type ProductView } from "@/components/storefront/product-card";
 import { ProductDetails } from "@/components/storefront/product-details";
 import { CATEGORIES, formatPrice, type Product } from "@/data/products";
+import { DEFAULT_HERO_IMAGE, spotlightProduct } from "@/data/site-settings";
 import { useShop } from "@/store/shop";
-
-const HERO_IMAGE =
-  "https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=1800&q=90";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -38,18 +36,26 @@ export const Route = createFileRoute("/")({
           "Des pièces singulières, des matières nobles et un savoir-faire sur mesure pour votre intérieur.",
       },
       { property: "og:type", content: "website" },
-      { property: "og:image", content: HERO_IMAGE },
+      { property: "og:image", content: DEFAULT_HERO_IMAGE },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:image", content: HERO_IMAGE },
+      { name: "twitter:image", content: DEFAULT_HERO_IMAGE },
     ],
   }),
   component: HomePage,
 });
 
 function HomePage() {
-  const { products } = useShop();
-  const [selected, setSelected] = useState<Product | null>(null);
-  const featured = products.filter((product) => product.featured).slice(0, 4);
+  const { products, homeSettings } = useShop();
+  const [selected, setSelected] = useState<{ product: Product; view: ProductView } | null>(null);
+  const openProduct = (product: Product, view: ProductView = "details") =>
+    setSelected({ product, view });
+  // « Notre sélection » : les produits en vedette (onglet Page d'accueil de l'admin).
+  const featuredProducts = products.filter((product) => product.featured);
+  const featured = (featuredProducts.length ? featuredProducts : products).slice(
+    0,
+    homeSettings.selectionCount,
+  );
+  const spotlight = spotlightProduct(homeSettings, products);
 
   return (
     <StorefrontShell>
@@ -113,7 +119,7 @@ function HomePage() {
           </div>
           <div className="hero-enter-delay relative min-h-[470px] overflow-hidden sm:min-h-[570px] lg:min-h-full">
             <img
-              src={HERO_IMAGE}
+              src={homeSettings.heroImage}
               alt="Salon contemporain aux matières naturelles signé Maison Nūr"
               className="absolute inset-0 h-full w-full object-cover"
             />
@@ -127,28 +133,32 @@ function HomePage() {
                 <p className="mt-1 text-[8px] text-muted-foreground">Partout en Tunisie</p>
               </div>
             </div>
-            <div className="glass-panel absolute bottom-5 left-4 right-4 grid grid-cols-[64px_minmax(0,1fr)_auto] items-center gap-3 rounded-[1.25rem] p-3 text-espresso shadow-float sm:bottom-7 sm:left-auto sm:right-6 sm:w-[305px] sm:p-4">
-              <img
-                src="https://images.unsplash.com/photo-1594026112284-02bb6f3352fe?auto=format&fit=crop&w=300&q=85"
-                alt="Meuble TV Onde"
-                className="h-16 w-16 rounded-xl object-cover"
-              />
-              <div className="min-w-0">
-                <p className="text-[8px] font-bold uppercase tracking-widest text-primary">
-                  Nouvelle collection
-                </p>
-                <p className="mt-1 truncate text-xs font-extrabold">Meuble TV Onde</p>
-                <p className="mt-1 text-[10px] font-bold">{formatPrice(2390)}</p>
-              </div>
-              <Link
-                to="/catalogue"
-                search={{ category: "Table TV", q: undefined }}
-                aria-label="Découvrir la collection Table TV"
-                className="circle-button bg-espresso text-espresso-foreground"
+            {spotlight && (
+              <button
+                type="button"
+                onClick={() => openProduct(spotlight)}
+                aria-label={`${homeSettings.spotlightLabel} : voir ${spotlight.title}`}
+                className="glass-panel group absolute bottom-5 left-4 right-4 grid cursor-pointer grid-cols-[64px_minmax(0,1fr)_auto] items-center gap-3 rounded-[1.25rem] p-3 text-left text-espresso shadow-float transition-transform hover:-translate-y-0.5 sm:bottom-7 sm:left-auto sm:right-6 sm:w-[305px] sm:p-4"
               >
-                <ArrowUpRight className="h-4 w-4" />
-              </Link>
-            </div>
+                <img src={spotlight.image} alt="" className="h-16 w-16 rounded-xl object-cover" />
+                <span className="min-w-0">
+                  <span className="block text-[8px] font-bold uppercase tracking-widest text-primary">
+                    {homeSettings.spotlightLabel}
+                  </span>
+                  <span className="mt-1 block truncate text-xs font-extrabold">
+                    {spotlight.title}
+                  </span>
+                  <span className="mt-1 block text-[10px] font-bold">
+                    {spotlight.allowStandard
+                      ? formatPrice(spotlight.price)
+                      : `Sur devis · dès ${formatPrice(spotlight.price)}`}
+                  </span>
+                </span>
+                <span className="circle-button bg-espresso text-espresso-foreground transition-colors group-hover:bg-primary">
+                  <ArrowUpRight className="h-4 w-4" />
+                </span>
+              </button>
+            )}
             <div className="glass-panel absolute bottom-36 right-5 hidden items-center gap-2.5 rounded-full px-4 py-3 text-espresso shadow-float sm:flex lg:bottom-auto lg:right-6 lg:top-28">
               <ShieldCheck className="h-4 w-4 text-primary" />
               <span className="text-[9px] font-extrabold">Sur mesure & garanti 5 ans</span>
@@ -203,7 +213,7 @@ function HomePage() {
         </div>
         <div className="mt-8 grid gap-x-5 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
           {featured.map((product) => (
-            <ProductCard key={product.id} product={product} onDetails={setSelected} />
+            <ProductCard key={product.id} product={product} onDetails={openProduct} />
           ))}
         </div>
       </section>
@@ -313,7 +323,11 @@ function HomePage() {
           </div>
         </div>
       </section>
-      <ProductDetails product={selected} onClose={() => setSelected(null)} />
+      <ProductDetails
+        product={selected?.product ?? null}
+        initialView={selected?.view ?? "details"}
+        onClose={() => setSelected(null)}
+      />
     </StorefrontShell>
   );
 }

@@ -25,13 +25,12 @@ const navigation = [
 ] as const;
 
 export function Header() {
-  const { cartCount, favorites, products } = useShop();
+  const { cartCount, favorites, products, setCartPanel, homeSettings } = useShop();
   const { account } = useAccount();
   const accountInitial = (account?.profile.name.trim() || account?.email || "")
     .charAt(0)
     .toUpperCase();
   const navigate = useNavigate();
-  const [cartOpen, setCartOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [favoritesOpen, setFavoritesOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -58,10 +57,11 @@ export function Header() {
 
   return (
     <>
-      <div className="bg-espresso px-4 py-2 text-center text-[9px] font-semibold uppercase tracking-[0.16em] text-espresso-foreground">
-        Livraison & installation partout en Tunisie <span className="mx-2 opacity-40">·</span> Devis
-        sur mesure gratuit
-      </div>
+      {homeSettings.announcement && (
+        <div className="bg-espresso px-4 py-2 text-center text-[9px] font-semibold uppercase tracking-[0.16em] text-espresso-foreground">
+          {homeSettings.announcement}
+        </div>
+      )}
       <header className="sticky top-0 z-40 border-b border-border/60 bg-background/90 backdrop-blur-xl">
         <div className="section-shell flex h-[74px] items-center justify-between gap-5">
           <Logo />
@@ -122,7 +122,7 @@ export function Header() {
             <button
               type="button"
               aria-label={`Panier, ${cartCount} articles`}
-              onClick={() => setCartOpen(true)}
+              onClick={() => setCartPanel("cart")}
               className="relative grid h-10 w-10 cursor-pointer place-items-center rounded-full transition-colors hover:bg-card"
             >
               <ShoppingBag className="h-[17px] w-[17px]" />
@@ -279,7 +279,7 @@ export function Header() {
           </div>
         </SheetContent>
       </Sheet>
-      <CartDrawer open={cartOpen} onOpenChange={setCartOpen} />
+      <CartDrawer />
     </>
   );
 }

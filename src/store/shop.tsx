@@ -19,6 +19,7 @@ import {
   type QuotePatch,
   type QuoteRequest,
 } from "@/data/orders";
+import { DEFAULT_HOME_SETTINGS, homeSettingsFrom, type HomeSettings } from "@/data/site-settings";
 import * as api from "@/lib/api";
 import { localId, readStorage, writeStorage } from "@/lib/browser-storage";
 import { isSupabaseConfigured } from "@/lib/supabase";
@@ -40,6 +41,8 @@ import { useAccount } from "@/store/account";
 export type DataMode = "supabase" | "local";
 export type LoadStatus = "idle" | "loading" | "ready" | "error";
 export type CartLine = { productId: string; quantity: number };
+/** Tiroir du panier : fermé, sur la liste, ou directement sur le formulaire de commande. */
+export type CartPanel = "closed" | "cart" | "checkout";
 
 type ShopContextValue = {
   mode: DataMode;
@@ -49,6 +52,12 @@ type ShopContextValue = {
   cart: CartLine[];
   favorites: string[];
   cartCount: number;
+  cartPanel: CartPanel;
+  setCartPanel: (panel: CartPanel) => void;
+  /** « Commander » : met le produit au panier et ouvre directement le formulaire. */
+  buyNow: (productId: string) => void;
+  homeSettings: HomeSettings;
+  saveHomeSettings: (settings: HomeSettings) => Promise<void>;
   orders: Order[];
   quotes: QuoteRequest[];
   adminStatus: LoadStatus;
@@ -62,7 +71,8 @@ type ShopContextValue = {
   importStarterCatalog: () => Promise<void>;
   placeOrder: (input: CheckoutInput) => Promise<string>;
   submitQuote: (input: QuoteInput) => Promise<string>;
-  refreshAdminData: () => Promise<void>;
+  /** silent : actualisation de fond, sans indicateur de chargement ni message d'erreur. */
+  refreshAdminData: (options?: { silent?: boolean }) => Promise<void>;
   clearAdminData: () => void;
   updateOrder: (orderId: string, patch: OrderPatch) => Promise<void>;
   updateQuote: (quoteId: string, patch: QuotePatch) => Promise<void>;
@@ -77,7 +87,17 @@ const BASKET_KEY = "maison-nur-basket-v2";
 const DEMO_DATA_KEY = "maison-nur-demo-v2";
 
 type Basket = { cart: CartLine[]; favorites: string[] };
-type DemoData = { products: Product[]; orders: Order[]; quotes: QuoteRequest[] };
+type DemoData = {
+  products: Product[];
+  orders: Order[];
+  quotes: QuoteRequest[];
+  homeSettings: HomeSettings;
+};
+
+/** Nouvelle tentative de chargement du catalogue : 3 s, 6 s, 12 s… jusqu'à 60 s. */
+const retryDelay = (attempt: number) => Math.min(60_000, 3_000 * 2 ** attempt);
+/** Au retour sur l'onglet, catalogue rafraîchi s'il date de plus d'une minute. */
+const CATALOG_MAX_AGE = 60_000;
 
 /** Référence locale du type CMD-2026-01007 (mode démo uniquement). */
 function nextLocalReference(prefix: "CMD" | "DEV", existing: { reference: string }[]) {
@@ -92,10 +112,13 @@ function nextLocalReference(prefix: "CMD" | "DEV", existing: { reference: string
 export function ShopProvider({
   children,
   initialProducts,
+  initialSettings,
 }: {
   children: ReactNode;
   /** Catalogue chargé côté serveur (SSR) ; null si indisponible. */
   initialProducts?: Product[] | null;
+  /** Réglages d'affichage chargés côté serveur ; null si indisponibles. */
+  initialSettings?: HomeSettings | null;
 }) {
   const mode: DataMode = isSupabaseConfigured ? "supabase" : "local";
   const accountId = useAccount().account?.id ?? null;
@@ -113,6 +136,10 @@ export function ShopProvider({
   const [quotes, setQuotes] = useState<QuoteRequest[]>(mode === "local" ? DEMO_QUOTES : []);
   const [adminStatus, setAdminStatus] = useState<LoadStatus>(mode === "local" ? "ready" : "idle");
   const [adminError, setAdminError] = useState<string | null>(null);
+  const [cartPanel, setCartPanel] = useState<CartPanel>("closed");
+  const [homeSettings, setHomeSettings] = useState<HomeSettings>(
+    (mode === "supabase" ? initialSettings : null) ?? DEFAULT_HOME_SETTINGS,
+  );
   const [hydrated, setHydrated] = useState(false);
 
   // Accès synchrone à l'état courant pour les mises à jour optimistes.
@@ -122,6 +149,8 @@ export function ShopProvider({
   ordersRef.current = orders;
   const quotesRef = useRef(quotes);
   quotesRef.current = quotes;
+  const catalogLoadedAt = useRef(serverCatalog ? Date.now() : 0);
+  const catalogAttempts = useRef(0);
 
   // Chargement depuis le navigateur après l'hydratation (jamais côté serveur).
   useEffect(() => {
@@ -133,6 +162,7 @@ export function ShopProvider({
       if (Array.isArray(demo?.products)) setProducts(demo.products);
       if (Array.isArray(demo?.orders)) setOrders(demo.orders);
       if (Array.isArray(demo?.quotes)) setQuotes(demo.quotes);
+      if (demo?.homeSettings) setHomeSettings(homeSettingsFrom(demo.homeSettings));
     }
     setHydrated(true);
   }, [mode]);
@@ -143,26 +173,71 @@ export function ShopProvider({
 
   useEffect(() => {
     if (hydrated && mode === "local") {
-      writeStorage(DEMO_DATA_KEY, { products, orders, quotes } satisfies DemoData);
+      writeStorage(DEMO_DATA_KEY, {
+        products,
+        orders,
+        quotes,
+        homeSettings,
+      } satisfies DemoData);
     }
-  }, [hydrated, mode, products, orders, quotes]);
+  }, [hydrated, mode, products, orders, quotes, homeSettings]);
 
-  const loadCatalog = useCallback(async () => {
-    setCatalogStatus("loading");
+  /** silent : rafraîchit en arrière-plan sans afficher de chargement ni d'erreur. */
+  const loadCatalog = useCallback(async (silent = false) => {
+    if (!silent) setCatalogStatus("loading");
     try {
       setProducts(await api.fetchProducts());
       setCatalogStatus("ready");
+      catalogLoadedAt.current = Date.now();
+      catalogAttempts.current = 0;
     } catch (error) {
       console.error("Chargement du catalogue impossible", error);
-      setCatalogStatus("error");
+      if (!silent) setCatalogStatus("error");
     }
   }, []);
+  const reloadCatalog = useCallback(() => loadCatalog(false), [loadCatalog]);
 
-  // Catalogue non reçu du serveur (erreur SSR ou premier rendu client) : on le charge ici.
+  // Catalogue ou réglages non reçus du serveur : on les charge depuis le navigateur.
   useEffect(() => {
-    if (mode === "supabase" && !serverCatalog) void loadCatalog();
+    if (mode !== "supabase") return;
+    if (!serverCatalog) void loadCatalog();
+    if (!initialSettings) {
+      api
+        .fetchHomeSettings()
+        .then(setHomeSettings)
+        .catch((error: unknown) => console.error("Réglages d'affichage indisponibles", error));
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- une seule fois au montage
   }, []);
+
+  // Catalogue en erreur (réseau, base pas encore prête) : nouvelles tentatives
+  // automatiques, et dès que l'onglet revient au premier plan ou que le réseau revient.
+  useEffect(() => {
+    if (mode !== "supabase" || catalogStatus !== "error") return;
+    const retry = () => {
+      catalogAttempts.current += 1;
+      void loadCatalog();
+    };
+    const timer = window.setTimeout(retry, retryDelay(catalogAttempts.current));
+    window.addEventListener("focus", retry);
+    window.addEventListener("online", retry);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("focus", retry);
+      window.removeEventListener("online", retry);
+    };
+  }, [mode, catalogStatus, loadCatalog]);
+
+  // Catalogue chargé : rafraîchi discrètement au retour sur l'onglet (prix, stock,
+  // nouveaux produits ajoutés dans l'admin).
+  useEffect(() => {
+    if (mode !== "supabase" || catalogStatus !== "ready") return;
+    const refresh = () => {
+      if (Date.now() - catalogLoadedAt.current > CATALOG_MAX_AGE) void loadCatalog(true);
+    };
+    window.addEventListener("focus", refresh);
+    return () => window.removeEventListener("focus", refresh);
+  }, [mode, catalogStatus, loadCatalog]);
 
   // ---------------------------------------------------------------- Panier
   const addToCart = useCallback((productId: string, quantity = 1) => {
@@ -190,6 +265,15 @@ export function ShopProvider({
 
   const removeFromCart = useCallback((productId: string) => {
     setCart((current) => current.filter((line) => line.productId !== productId));
+  }, []);
+
+  const buyNow = useCallback((productId: string) => {
+    setCart((current) =>
+      current.some((line) => line.productId === productId)
+        ? current
+        : [...current, { productId, quantity: 1 }],
+    );
+    setCartPanel("checkout");
   }, []);
 
   const toggleFavorite = useCallback((productId: string) => {
@@ -356,20 +440,29 @@ export function ShopProvider({
   }, [mode, accountId]);
 
   // ------------------------------------------------------- Administration
-  const refreshAdminData = useCallback(async () => {
-    if (mode === "local") return;
-    setAdminStatus("loading");
-    setAdminError(null);
-    try {
-      const [nextOrders, nextQuotes] = await Promise.all([api.fetchOrders(), api.fetchQuotes()]);
-      setOrders(nextOrders);
-      setQuotes(nextQuotes);
-      setAdminStatus("ready");
-    } catch (error) {
-      setAdminError(error instanceof Error ? error.message : "Chargement impossible.");
-      setAdminStatus("error");
-    }
-  }, [mode]);
+  const refreshAdminData = useCallback(
+    async (options?: { silent?: boolean }) => {
+      if (mode === "local") return;
+      const silent = options?.silent ?? false;
+      if (!silent) {
+        setAdminStatus("loading");
+        setAdminError(null);
+      }
+      try {
+        const [nextOrders, nextQuotes] = await Promise.all([api.fetchOrders(), api.fetchQuotes()]);
+        setOrders(nextOrders);
+        setQuotes(nextQuotes);
+        setAdminError(null);
+        setAdminStatus("ready");
+      } catch (error) {
+        // En fond, on garde les données affichées ; l'erreur sortira au prochain clic.
+        if (silent) return;
+        setAdminError(error instanceof Error ? error.message : "Chargement impossible.");
+        setAdminStatus("error");
+      }
+    },
+    [mode],
+  );
 
   const clearAdminData = useCallback(() => {
     if (mode === "local") return;
@@ -415,8 +508,21 @@ export function ShopProvider({
     [mode],
   );
 
+  // ------------------------------------------------- Réglages d'affichage
+  const saveHomeSettings = useCallback(
+    async (settings: HomeSettings) => {
+      if (mode === "local") {
+        setHomeSettings(settings);
+        return;
+      }
+      setHomeSettings(await api.saveHomeSettings(settings));
+    },
+    [mode],
+  );
+
   const resetDemo = useCallback(() => {
     if (mode !== "local") return;
+    setHomeSettings(DEFAULT_HOME_SETTINGS);
     setProducts(INITIAL_PRODUCTS);
     setOrders(DEMO_ORDERS);
     setQuotes(DEMO_QUOTES);
@@ -429,10 +535,15 @@ export function ShopProvider({
       mode,
       products,
       catalogStatus,
-      reloadCatalog: loadCatalog,
+      reloadCatalog,
       cart: validCart,
       favorites,
       cartCount: validCart.reduce((sum, line) => sum + line.quantity, 0),
+      cartPanel,
+      setCartPanel,
+      buyNow,
+      homeSettings,
+      saveHomeSettings,
       orders,
       quotes,
       adminStatus,
@@ -457,9 +568,13 @@ export function ShopProvider({
       mode,
       products,
       catalogStatus,
-      loadCatalog,
+      reloadCatalog,
       validCart,
       favorites,
+      cartPanel,
+      buyNow,
+      homeSettings,
+      saveHomeSettings,
       orders,
       quotes,
       adminStatus,

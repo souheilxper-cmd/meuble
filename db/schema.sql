@@ -12,7 +12,9 @@
 --   • seuls les comptes listés dans admin_users lisent et modifient
 --     commandes, devis et produits ;
 --   • un client connecté (compte créé sur le site) retrouve uniquement
---     SES commandes et SES devis via my_orders() et my_quotes().
+--     SES commandes et SES devis via my_orders() et my_quotes() ;
+--   • les réglages d'affichage (site_settings) sont lisibles par tous et
+--     modifiables par les admins seulement.
 -- =====================================================================
 
 -- ---------------------------------------------------------------------
@@ -223,6 +225,37 @@ drop policy if exists "quote_requests: suppression admin" on public.quote_reques
 create policy "quote_requests: suppression admin"
   on public.quote_requests for delete to authenticated
   using ((select public.is_admin()));
+
+-- ---------------------------------------------------------------------
+-- Réglages d'affichage (page d'accueil : bandeau, image, carte
+-- « Nouvelle collection », nombre de pièces en sélection)
+-- ---------------------------------------------------------------------
+create table if not exists public.site_settings (
+  id         text primary key check (id = 'accueil'),
+  content    jsonb not null default '{}'::jsonb
+             check (jsonb_typeof(content) = 'object' and octet_length(content::text) <= 20000),
+  updated_at timestamptz not null default now()
+);
+
+insert into public.site_settings (id) values ('accueil') on conflict (id) do nothing;
+
+drop trigger if exists site_settings_set_updated_at on public.site_settings;
+create trigger site_settings_set_updated_at
+  before update on public.site_settings
+  for each row execute function public.set_updated_at();
+
+alter table public.site_settings enable row level security;
+
+drop policy if exists "site_settings: lecture publique" on public.site_settings;
+create policy "site_settings: lecture publique"
+  on public.site_settings for select to anon, authenticated
+  using (true);
+
+drop policy if exists "site_settings: modification admin" on public.site_settings;
+create policy "site_settings: modification admin"
+  on public.site_settings for update to authenticated
+  using ((select public.is_admin()))
+  with check ((select public.is_admin()));
 
 -- ---------------------------------------------------------------------
 -- Fonctions publiques : passer une commande / demander un devis
@@ -444,8 +477,10 @@ $$;
 -- ---------------------------------------------------------------------
 -- Droits d'accès (en plus des policies RLS ci-dessus)
 -- ---------------------------------------------------------------------
-revoke all on public.products, public.orders, public.quote_requests, public.admin_users from anon, authenticated;
+revoke all on public.products, public.orders, public.quote_requests, public.admin_users, public.site_settings from anon, authenticated;
 grant select on public.products to anon, authenticated;
+grant select on public.site_settings to anon, authenticated;
+grant update on public.site_settings to authenticated;
 grant insert, update, delete on public.products to authenticated;
 grant select, update, delete on public.orders, public.quote_requests to authenticated;
 grant select on public.admin_users to authenticated;

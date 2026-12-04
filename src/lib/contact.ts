@@ -1,4 +1,4 @@
-import { formatPrice } from "@/data/products";
+import { formatPrice, type Product } from "@/data/products";
 import type { Order, QuoteRequest } from "@/data/orders";
 import { SHOP } from "@/lib/site";
 
@@ -85,3 +85,17 @@ export function orderWhatsAppMessage(order: Order): string {
     SHOP.name,
   ].join("\n");
 }
+
+/** Message WhatsApp envoyé à la boutique depuis une fiche produit. */
+export function productWhatsAppMessage(product: Product): string {
+  const price = product.allowStandard ? ` à ${formatPrice(product.price)}` : "";
+  return [
+    `Bonjour ${SHOP.name}, je suis intéressé(e) par « ${product.title} »${price}.`,
+    `Dimensions standard : ${product.dimensions}.`,
+    "Pouvez-vous me renseigner ?",
+  ].join("\n");
+}
+
+/** Lien WhatsApp vers la boutique pour un produit, ou null si aucun numéro n'est configuré. */
+export const shopWhatsAppForProduct = (product: Product) =>
+  SHOP.whatsapp ? whatsappUrl(SHOP.whatsapp, productWhatsAppMessage(product)) : null;

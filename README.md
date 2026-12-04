@@ -10,7 +10,10 @@ Supabase (Postgres, Auth, Row Level Security) · Vercel.
 
 ## Features
 
-- **Catalogue**: 5 categories, filters, search, favorites, cart.
+- **Catalogue**: 5 categories, filters, search, favorites, cart. Each product card has three
+  actions: **Commander** (adds the piece and opens the checkout form directly), **Sur-mesure**
+  (opens the quote form directly) and a small WhatsApp button that opens a chat with the shop
+  about that product.
 - **Taille standard / Sur-mesure** switch on every product (each mode can be turned off per
   product in the admin).
 - **Quote form**: Largeur / Hauteur / Profondeur (cm), wood or finish, notes, name,
@@ -27,7 +30,11 @@ Supabase (Postgres, Auth, Row Level Security) · Vercel.
     pre-filled WhatsApp and phone buttons
   - **Commandes**: statuses and internal notes
   - **Produits**: add, edit, delete, and the standard / sur-mesure switches
-  - **Vitrine**: products featured on the home page
+  - **Page d'accueil**: the announcement bar, the big home image, the « Nouvelle collection »
+    card (its title and which product it shows) and how many featured products « Notre
+    sélection » shows (4, 8 or 12), with a live preview; plus the featured-product switches
+  - new orders and quote requests appear on their own (refresh every 30 s while the page is open)
+    with a notification
 - **Demo mode**: without Supabase variables the app runs on built-in demo data stored in the
   browser, customer accounts included. `/admin` is then open only in local development and stays
   closed in production.
@@ -45,7 +52,9 @@ Scripts: `npm run build`, `npm run typecheck`, `npm run lint`, `npm test`.
 ## Set up Supabase (once)
 
 1. **Create the tables and security rules.** In Supabase, open **SQL Editor → New query**,
-   paste [`db/schema.sql`](db/schema.sql) and click **Run**.
+   paste [`db/schema.sql`](db/schema.sql) and click **Run**. The script can be run again safely:
+   after pulling a new version, run it again (it adds the `site_settings` table used by the
+   _Page d'accueil_ settings, for example).
 2. **Import the 15 starter products.** Run [`db/seed.sql`](db/seed.sql) the same way. You can
    also skip this and click _Importer le catalogue de départ_ in the admin later.
 3. **Create your admin account.**
@@ -74,6 +83,8 @@ Scripts: `npm run build`, `npm run typecheck`, `npm run lint`, `npm test`.
 | Customer (logged in)     | read     | their own orders and quotes through `my_orders()` / `my_quotes()`  |
 | Admin (in `admin_users`) | full     | read, update status, quote price, notes, delete                    |
 
+Home page settings (`site_settings`): everyone can read them, only admins can change them.
+
 Both functions check every field, recalculate order prices from the `products` table, and accept
 at most 5 submissions per phone number per hour. When the visitor is signed in, they also link
 the order or quote to the account (`user_id`). `my_orders()` and `my_quotes()` return only the
@@ -95,7 +106,8 @@ caller's rows and never the internal admin notes.
 ## Customise
 
 - Shop phone, WhatsApp, email and address: [`src/lib/site.ts`](src/lib/site.ts). The WhatsApp
-  buttons for customers appear once `whatsapp` is filled in.
+  buttons for customers use the `whatsapp` number (currently +216 98 196 619).
+- Home page texts, image and featured products: in the admin, tab **Page d'accueil**.
 - Woods and finishes offered in the quote form: `WOOD_FINISHES` in
   [`src/data/orders.ts`](src/data/orders.ts).
 

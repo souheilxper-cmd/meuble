@@ -22,6 +22,7 @@ import {
   type QuoteRequest,
   type QuoteStatus,
 } from "@/data/orders";
+import { homeSettingsFrom, type HomeSettings } from "@/data/site-settings";
 import { supabase } from "@/lib/supabase";
 
 // ---------------------------------------------------------------------------
@@ -205,6 +206,12 @@ export function toFriendlyError(error: PostgrestError | Error): Error {
   if (code === "PGRST116") {
     return new Error("Élément introuvable ou accès refusé. Actualisez la page.");
   }
+  // Table absente : le fichier db/schema.sql à jour n'a pas encore été exécuté.
+  if (code === "PGRST205" || code === "42P01") {
+    return new Error(
+      "Table manquante dans Supabase : exécutez la dernière version de db/schema.sql dans l'éditeur SQL.",
+    );
+  }
   if (code === "23505") return new Error("Cet identifiant existe déjà.");
   // Les fonctions place_order / submit_quote renvoient des messages déjà en français.
   if (code === "22023" || code === "P0001") return new Error(error.message);
@@ -355,4 +362,27 @@ export async function fetchMyOrders(): Promise<Order[]> {
 export async function fetchMyQuotes(): Promise<QuoteRequest[]> {
   const rows = await run<Omit<QuoteRow, "admin_notes">[]>(client().rpc("my_quotes"));
   return rows.map((row) => quoteFromRow({ ...row, admin_notes: null }));
+}
+
+// ---------------------------------------------------------------------------
+// Réglages d'affichage (table site_settings, ligne « accueil »)
+// ---------------------------------------------------------------------------
+
+export async function fetchHomeSettings(signal?: AbortSignal): Promise<HomeSettings> {
+  let query = client().from("site_settings").select("content").eq("id", "accueil");
+  if (signal) query = query.abortSignal(signal);
+  const row = await run<{ content: unknown } | null>(query.maybeSingle());
+  return homeSettingsFrom(row?.content);
+}
+
+export async function saveHomeSettings(settings: HomeSettings): Promise<HomeSettings> {
+  const row = await run<{ content: unknown }>(
+    client()
+      .from("site_settings")
+      .update({ content: settings })
+      .eq("id", "accueil")
+      .select("content")
+      .single(),
+  );
+  return homeSettingsFrom(row.content);
 }

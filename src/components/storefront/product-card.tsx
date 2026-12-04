@@ -1,21 +1,28 @@
-import { ArrowUpRight, Heart, PencilRuler, Plus } from "lucide-react";
-import { toast } from "sonner";
+import { ArrowUpRight, Heart, PencilRuler, ShoppingBag } from "lucide-react";
+import { WhatsAppSquareLink } from "@/components/icons/whatsapp-icon";
 import { formatPrice, type Product } from "@/data/products";
+import { shopWhatsAppForProduct } from "@/lib/contact";
 import { useShop } from "@/store/shop";
 import { cn } from "@/lib/utils";
+
+/** Écran ouvert dans la fiche produit : la description, ou directement le devis sur-mesure. */
+export type ProductView = "details" | "quote";
 
 export function ProductCard({
   product,
   onDetails,
 }: {
   product: Product;
-  onDetails: (product: Product) => void;
+  onDetails: (product: Product, view?: ProductView) => void;
 }) {
-  const { addToCart, favorites, toggleFavorite } = useShop();
+  const { buyNow, favorites, toggleFavorite } = useShop();
   const favorite = favorites.includes(product.id);
+  const outOfStock = product.stock === "Rupture";
+  const whatsapp = shopWhatsAppForProduct(product);
+  const both = product.allowStandard && product.allowCustom;
 
   return (
-    <article className="group min-w-0">
+    <article className="group flex min-w-0 flex-col">
       <div className="image-zoom relative aspect-[4/3.4] rounded-[1.4rem] bg-card">
         <img
           src={product.image}
@@ -40,6 +47,7 @@ export function ProductCard({
               ? `Retirer ${product.title} des favoris`
               : `Ajouter ${product.title} aux favoris`
           }
+          aria-pressed={favorite}
           onClick={() => toggleFavorite(product.id)}
           className={cn(
             "glass-panel absolute right-4 top-4 grid h-9 w-9 cursor-pointer place-items-center rounded-full text-foreground transition-transform hover:scale-105",
@@ -57,7 +65,7 @@ export function ProductCard({
           <ArrowUpRight className="h-5 w-5" />
         </button>
       </div>
-      <div className="px-1 pb-1 pt-5">
+      <div className="flex flex-1 flex-col px-1 pb-1 pt-5">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <button
@@ -84,35 +92,50 @@ export function ProductCard({
             )}
           </p>
         </div>
-        <div className="mt-4 flex items-center justify-between gap-3 border-t border-border/70 pt-3">
-          <button
-            type="button"
-            onClick={() => onDetails(product)}
-            className="cursor-pointer text-[11px] font-bold text-muted-foreground transition-colors hover:text-primary"
-          >
-            Voir détails
-          </button>
-          {product.allowStandard ? (
+        <div
+          className={cn(
+            "mt-auto grid items-center gap-2 pt-4",
+            both
+              ? "grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]"
+              : "grid-cols-[minmax(0,1fr)_auto]",
+          )}
+        >
+          {product.allowStandard && (
             <button
               type="button"
-              disabled={product.stock === "Rupture"}
-              onClick={() => {
-                addToCart(product.id);
-                toast.success(`${product.title} ajouté au panier`);
-              }}
-              className="flex cursor-pointer items-center gap-1.5 text-[11px] font-bold text-primary transition-colors hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
+              disabled={outOfStock}
+              onClick={() => buyNow(product.id)}
+              aria-label={
+                outOfStock
+                  ? `${product.title} en rupture de stock`
+                  : `Commander ${product.title} en taille standard`
+              }
+              className="flex h-10 min-w-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-espresso px-3 text-[11px] font-bold text-espresso-foreground transition-colors hover:bg-primary hover:text-primary-foreground disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground"
             >
-              <Plus className="h-3.5 w-3.5" />
-              {product.stock === "Rupture" ? "Indisponible" : "Ajouter au panier"}
+              <ShoppingBag className="h-3.5 w-3.5 shrink-0" />
+              <span className="truncate">{outOfStock ? "Rupture" : "Commander"}</span>
             </button>
-          ) : (
+          )}
+          {product.allowCustom && (
             <button
               type="button"
-              onClick={() => onDetails(product)}
-              className="flex cursor-pointer items-center gap-1.5 text-[11px] font-bold text-primary transition-colors hover:text-foreground"
+              onClick={() => onDetails(product, "quote")}
+              aria-label={`Demander un devis sur-mesure pour ${product.title}`}
+              className={cn(
+                "flex h-10 min-w-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3 text-[11px] font-bold transition-colors",
+                product.allowStandard
+                  ? "border border-border bg-background text-foreground hover:border-primary hover:text-primary"
+                  : "bg-primary text-primary-foreground hover:bg-espresso",
+              )}
             >
-              <PencilRuler className="h-3.5 w-3.5" /> Demander un devis
+              <PencilRuler className="h-3.5 w-3.5 shrink-0" />
+              <span className="truncate">
+                {product.allowStandard ? "Sur-mesure" : "Devis sur-mesure"}
+              </span>
             </button>
+          )}
+          {whatsapp && (
+            <WhatsAppSquareLink href={whatsapp} label={`Parler de ${product.title} sur WhatsApp`} />
           )}
         </div>
       </div>

@@ -13,23 +13,35 @@ import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { ShopProvider } from "@/store/shop";
 import { AccountProvider } from "@/store/account";
-import { fetchProducts } from "@/lib/api";
+import { fetchHomeSettings, fetchProducts } from "@/lib/api";
 import { isSupabaseConfigured } from "@/lib/supabase";
 import type { Product } from "@/data/products";
+import type { HomeSettings } from "@/data/site-settings";
 import { Toaster } from "@/components/ui/sonner";
 
 /**
- * Catalogue lu côté serveur pour que les pages produits soient rendues
- * complètes (SEO, partage). En cas d'échec, le navigateur le recharge.
+ * Catalogue et réglages d'affichage lus côté serveur pour que les pages soient
+ * rendues complètes (SEO, partage). En cas d'échec, le navigateur les recharge.
  */
-async function loadCatalog(): Promise<Product[] | null> {
-  if (!isSupabaseConfigured) return null;
-  try {
-    return await fetchProducts(AbortSignal.timeout(5000));
-  } catch (error) {
-    console.error("Catalogue Supabase indisponible pendant le rendu serveur", error);
-    return null;
+async function loadStorefront(): Promise<{
+  catalog: Product[] | null;
+  settings: HomeSettings | null;
+}> {
+  if (!isSupabaseConfigured) return { catalog: null, settings: null };
+  const [catalog, settings] = await Promise.allSettled([
+    fetchProducts(AbortSignal.timeout(5000)),
+    fetchHomeSettings(AbortSignal.timeout(5000)),
+  ]);
+  if (catalog.status === "rejected") {
+    console.error("Catalogue Supabase indisponible pendant le rendu serveur", catalog.reason);
   }
+  if (settings.status === "rejected") {
+    console.error("Réglages Supabase indisponibles pendant le rendu serveur", settings.reason);
+  }
+  return {
+    catalog: catalog.status === "fulfilled" ? catalog.value : null,
+    settings: settings.status === "fulfilled" ? settings.value : null,
+  };
 }
 
 function NotFoundComponent() {
@@ -112,7 +124,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "icon", href: "/favicon.ico", type: "image/x-icon" },
     ],
   }),
-  loader: async () => ({ catalog: await loadCatalog() }),
+  loader: () => loadStorefront(),
   // Chargé une seule fois par visite : la boutique garde ensuite son propre état.
   staleTime: Infinity,
   shouldReload: false,
@@ -138,11 +150,11 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
-  const { catalog } = Route.useLoaderData();
+  const { catalog, settings } = Route.useLoaderData();
   return (
     <QueryClientProvider client={queryClient}>
       <AccountProvider>
-        <ShopProvider initialProducts={catalog}>
+        <ShopProvider initialProducts={catalog} initialSettings={settings}>
           <Outlet />
           <Toaster position="bottom-right" richColors />
         </ShopProvider>

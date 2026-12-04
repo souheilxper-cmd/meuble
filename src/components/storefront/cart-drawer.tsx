@@ -19,19 +19,17 @@ import { useShop } from "@/store/shop";
 
 const inputClass = "h-12 rounded-xl bg-card";
 
-export function CartDrawer({
-  open,
-  onOpenChange,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-}) {
-  const { cart, products, updateQuantity, removeFromCart, placeOrder } = useShop();
+/** Panier et validation de commande ; ouvert par l'en-tête ou par « Commander » sur un produit. */
+export function CartDrawer() {
+  const { cart, products, updateQuantity, removeFromCart, placeOrder, cartPanel, setCartPanel } =
+    useShop();
   const { account } = useAccount();
   const profile = account?.profile;
   const prefix = useId();
   const formRef = useRef<HTMLFormElement>(null);
-  const [checkout, setCheckout] = useState(false);
+  // Dernier écran ouvert : on le garde affiché pendant l'animation de fermeture.
+  const [shown, setShown] = useState<"cart" | "checkout">("cart");
+  if (cartPanel !== "closed" && cartPanel !== shown) setShown(cartPanel);
   const [reference, setReference] = useState<string | null>(null);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [submitting, setSubmitting] = useState(false);
@@ -42,13 +40,12 @@ export function CartDrawer({
   const total = lines.reduce((sum, line) => sum + line.product.price * line.quantity, 0);
 
   const close = (value: boolean) => {
-    onOpenChange(value);
-    if (!value)
-      window.setTimeout(() => {
-        setCheckout(false);
-        setReference(null);
-        setErrors({});
-      }, 250);
+    if (value) return;
+    setCartPanel("closed");
+    window.setTimeout(() => {
+      setReference(null);
+      setErrors({});
+    }, 250);
   };
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
@@ -85,7 +82,7 @@ export function CartDrawer({
   const props = (name: string) => fieldProps(prefix, name, errors);
 
   return (
-    <Sheet open={open} onOpenChange={close}>
+    <Sheet open={cartPanel !== "closed"} onOpenChange={close}>
       <SheetContent className="flex w-full flex-col border-border bg-background p-0 sm:max-w-md">
         <SheetHeader className="border-b border-border px-6 py-6 text-left">
           <p className="text-[9px] font-bold uppercase tracking-[0.22em] text-primary">
@@ -126,7 +123,7 @@ export function CartDrawer({
               Retour à la boutique
             </button>
           </div>
-        ) : checkout ? (
+        ) : shown === "checkout" && lines.length ? (
           <form
             ref={formRef}
             onSubmit={submit}
@@ -135,12 +132,28 @@ export function CartDrawer({
           >
             <button
               type="button"
-              onClick={() => setCheckout(false)}
+              onClick={() => setCartPanel("cart")}
               className="self-start cursor-pointer text-[11px] font-bold text-muted-foreground hover:text-primary"
             >
-              ← Retour au panier
+              ← Modifier le panier
             </button>
-            <h3 className="mt-5 text-xl font-extrabold">Vos coordonnées</h3>
+            <ul className="mt-5 divide-y divide-border rounded-2xl border border-border bg-card/60">
+              {lines.map(({ product, quantity }) => (
+                <li key={product.id} className="flex items-center gap-3 px-3 py-2.5">
+                  <img src={product.image} alt="" className="h-11 w-11 rounded-lg object-cover" />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-xs font-bold">{product.title}</p>
+                    <p className="text-[10px] text-muted-foreground">
+                      Quantité {quantity} · taille standard
+                    </p>
+                  </div>
+                  <p className="shrink-0 text-xs font-extrabold">
+                    {formatPrice(product.price * quantity)}
+                  </p>
+                </li>
+              ))}
+            </ul>
+            <h3 className="mt-6 text-xl font-extrabold">Vos coordonnées</h3>
             <p className="mt-2 text-xs leading-5 text-muted-foreground">
               Nous vous contactons pour valider la livraison et l'installation.
             </p>
@@ -296,7 +309,7 @@ export function CartDrawer({
               </p>
               <button
                 type="button"
-                onClick={() => setCheckout(true)}
+                onClick={() => setCartPanel("checkout")}
                 className="pill-button mt-5 w-full bg-primary text-primary-foreground"
               >
                 Passer la commande <ArrowRight className="h-4 w-4" />

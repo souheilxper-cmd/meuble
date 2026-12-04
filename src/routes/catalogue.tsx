@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { ArrowRight, ChevronDown, RefreshCw, Search, SlidersHorizontal, X } from "lucide-react";
 import { StorefrontShell } from "@/components/storefront/storefront-shell";
-import { ProductCard } from "@/components/storefront/product-card";
+import { ProductCard, type ProductView } from "@/components/storefront/product-card";
 import { ProductDetails } from "@/components/storefront/product-details";
 import { Slider } from "@/components/ui/slider";
 import {
@@ -49,7 +49,9 @@ function CatalogPage() {
   const { products, catalogStatus, reloadCatalog } = useShop();
   const { category, q } = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
-  const [selected, setSelected] = useState<Product | null>(null);
+  const [selected, setSelected] = useState<{ product: Product; view: ProductView } | null>(null);
+  const openProduct = (product: Product, view: ProductView = "details") =>
+    setSelected({ product, view });
   const [maxPrice, setMaxPrice] = useState(20000);
   const [material, setMaterial] = useState("Tous");
   const [sort, setSort] = useState("selection");
@@ -252,7 +254,7 @@ function CatalogPage() {
           ) : filtered.length ? (
             <div className="grid gap-x-5 gap-y-10 sm:grid-cols-2 xl:grid-cols-3">
               {filtered.map((product) => (
-                <ProductCard key={product.id} product={product} onDetails={setSelected} />
+                <ProductCard key={product.id} product={product} onDetails={openProduct} />
               ))}
             </div>
           ) : (
@@ -273,7 +275,11 @@ function CatalogPage() {
           )}
         </div>
       </section>
-      <ProductDetails product={selected} onClose={() => setSelected(null)} />
+      <ProductDetails
+        product={selected?.product ?? null}
+        initialView={selected?.view ?? "details"}
+        onClose={() => setSelected(null)}
+      />
     </StorefrontShell>
   );
 }

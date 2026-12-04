@@ -1,12 +1,12 @@
-import { Eye, Star } from "lucide-react";
+import { Star } from "lucide-react";
 import { toast } from "sonner";
-import { Link } from "@tanstack/react-router";
+import { AdminHomeSettings } from "@/components/admin/admin-home-settings";
 import { Switch } from "@/components/ui/switch";
 import { CATEGORIES, type Product } from "@/data/products";
 import { useShop } from "@/store/shop";
 
 export function AdminShowcase() {
-  const { products, saveProduct } = useShop();
+  const { products, saveProduct, homeSettings } = useShop();
   const setFeatured = async (product: Product, featured: boolean) => {
     try {
       await saveProduct({ ...product, featured }, false);
@@ -17,34 +17,21 @@ export function AdminShowcase() {
   const featuredCount = products.filter((product) => product.featured).length;
   return (
     <div className="space-y-6">
-      <div className="grid gap-5 lg:grid-cols-[1fr_0.75fr]">
-        <div className="rounded-[1.25rem] bg-espresso p-6 text-espresso-foreground sm:p-8">
-          <p className="text-[9px] font-bold uppercase tracking-[0.2em] text-sand">
-            Aperçu de la vitrine
+      <AdminHomeSettings />
+      <div className="flex flex-wrap items-end justify-between gap-3 px-1 pt-4">
+        <div>
+          <p className="text-[9px] font-bold uppercase tracking-[0.2em] text-primary">
+            Notre sélection
           </p>
-          <h2 className="display-title mt-4 text-5xl">
-            Collection
-            <br />
-            sur-mesure
-          </h2>
-          <p className="mt-4 max-w-md text-[11px] leading-5 text-espresso-foreground/65">
-            Le bandeau signature reste visible sur l'accueil. Sélectionnez ci-dessous les produits
-            qui apparaissent dans « Notre sélection ».
-          </p>
-          <Link to="/" className="pill-button mt-6 bg-espresso-foreground text-espresso">
-            <Eye className="h-4 w-4" /> Voir la boutique
-          </Link>
-        </div>
-        <div className="flex flex-col justify-center rounded-[1.25rem] border border-border bg-popover p-6">
-          <span className="grid h-11 w-11 place-items-center rounded-full bg-card text-primary">
-            <Star className="h-5 w-5" />
-          </span>
-          <p className="mt-5 text-[10px] text-muted-foreground">Produits actuellement en vedette</p>
-          <p className="mt-2 font-display text-6xl font-bold">{featuredCount}</p>
-          <p className="mt-2 text-[10px] leading-5 text-muted-foreground">
-            Les quatre premiers sont affichés dans la sélection de la page d'accueil.
+          <h2 className="mt-1 text-lg font-extrabold tracking-tight">Produits en vedette</h2>
+          <p className="mt-1 max-w-xl text-[10px] leading-4 text-muted-foreground">
+            Activez les pièces à montrer sur l'accueil : les {homeSettings.selectionCount} premières
+            (dans l'ordre du catalogue) sont affichées.
           </p>
         </div>
+        <span className="flex items-center gap-2 rounded-full bg-card px-4 py-2 text-[11px] font-bold">
+          <Star className="h-3.5 w-3.5 text-primary" /> {featuredCount} en vedette
+        </span>
       </div>
       <div className="grid gap-5 lg:grid-cols-2 xl:grid-cols-3">
         {CATEGORIES.map((category) => (
@@ -73,7 +60,15 @@ export function AdminShowcase() {
                     <img src={product.image} alt="" className="h-12 w-12 rounded-xl object-cover" />
                     <div className="min-w-0">
                       <p className="truncate text-[11px] font-bold">{product.title}</p>
-                      <p className="mt-1 text-[9px] text-muted-foreground">{product.stock}</p>
+                      <p className="mt-1 text-[9px] text-muted-foreground">
+                        {product.stock}
+                        {product.id === homeSettings.spotlightProductId &&
+                          homeSettings.spotlightEnabled && (
+                            <span className="ml-1.5 font-bold text-primary">
+                              · {homeSettings.spotlightLabel}
+                            </span>
+                          )}
+                      </p>
                     </div>
                     <Switch
                       checked={product.featured}

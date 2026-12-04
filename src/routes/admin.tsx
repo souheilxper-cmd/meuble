@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
@@ -9,12 +9,12 @@ import {
   ChevronRight,
   ClipboardList,
   LayoutDashboard,
+  LayoutTemplate,
   Loader2,
   LogOut,
   PencilRuler,
   RefreshCw,
   RotateCcw,
-  Star,
   Store,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -39,7 +39,7 @@ const tabs = [
   { id: "quotes", label: "Demandes de devis", icon: PencilRuler },
   { id: "orders", label: "Commandes", icon: ClipboardList },
   { id: "products", label: "Produits", icon: Boxes },
-  { id: "showcase", label: "Vitrine & collections", icon: Star },
+  { id: "showcase", label: "Page d'accueil", icon: LayoutTemplate },
 ] as const;
 type Tab = (typeof tabs)[number]["id"];
 
@@ -48,7 +48,7 @@ const descriptions: Record<Tab, string> = {
   quotes: "Chiffrez les projets sur-mesure et répondez à vos clients.",
   orders: "Suivez les commandes en taille standard, de la confirmation à la livraison.",
   products: "Ajoutez, modifiez et organisez votre catalogue.",
-  showcase: "Choisissez les pièces mises en avant sur la page d'accueil.",
+  showcase: "Bandeau, image d'accueil, carte « Nouvelle collection » et produits en vedette.",
 };
 
 export const Route = createFileRoute("/admin")({
@@ -106,6 +106,52 @@ function AdminDashboard({ auth, onSignOut }: { auth: AdminAuth; onSignOut: () =>
     setToday(label.charAt(0).toUpperCase() + label.slice(1));
     void refreshAdminData();
   }, [refreshAdminData]);
+
+  // Nouvelles commandes et demandes de devis : actualisation automatique
+  // toutes les 30 s (onglet visible) et au retour sur la page.
+  useEffect(() => {
+    if (mode === "local") return;
+    let last = Date.now();
+    const tick = (minAge: number) => {
+      if (document.visibilityState !== "visible" || Date.now() - last < minAge) return;
+      last = Date.now();
+      void refreshAdminData({ silent: true });
+    };
+    const timer = window.setInterval(() => tick(25_000), 30_000);
+    const onFocus = () => tick(5_000);
+    window.addEventListener("focus", onFocus);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", onFocus);
+    };
+  }, [mode, refreshAdminData]);
+
+  // Prévenir l'administrateur de ce qui vient d'arriver.
+  const knownIds = useRef<Set<string> | null>(null);
+  useEffect(() => {
+    if (mode === "local" || adminStatus !== "ready") return;
+    const known = knownIds.current;
+    knownIds.current = new Set([...orders, ...quotes].map((item) => item.id));
+    if (!known) return;
+    const newOrders = orders.filter((order) => !known.has(order.id));
+    const newQuotes = quotes.filter((quote) => !known.has(quote.id));
+    if (newOrders.length) {
+      toast.success(
+        newOrders.length === 1
+          ? `Nouvelle commande ${newOrders[0]?.reference} · ${newOrders[0]?.customer.name}`
+          : `${newOrders.length} nouvelles commandes`,
+        { action: { label: "Voir", onClick: () => setTab("orders") }, duration: 10_000 },
+      );
+    }
+    if (newQuotes.length) {
+      toast.success(
+        newQuotes.length === 1
+          ? `Nouvelle demande sur-mesure ${newQuotes[0]?.reference} · ${newQuotes[0]?.customer.name}`
+          : `${newQuotes.length} nouvelles demandes sur-mesure`,
+        { action: { label: "Voir", onClick: () => setTab("quotes") }, duration: 10_000 },
+      );
+    }
+  }, [mode, adminStatus, orders, quotes]);
 
   const reset = () => {
     resetDemo();

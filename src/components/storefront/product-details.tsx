@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import {
   ArrowRight,
@@ -14,9 +14,11 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { WhatsAppSquareLink } from "@/components/icons/whatsapp-icon";
+import type { ProductView } from "@/components/storefront/product-card";
 import { QuoteRequestForm } from "@/components/storefront/quote-request-form";
 import { formatPrice, type Product } from "@/data/products";
-import { whatsappUrl } from "@/lib/contact";
+import { shopWhatsAppForProduct, whatsappUrl } from "@/lib/contact";
 import { SHOP } from "@/lib/site";
 import { useAccount } from "@/store/account";
 import { useShop } from "@/store/shop";
@@ -30,30 +32,38 @@ const defaultMode = (product: Product | null): Mode =>
 
 export function ProductDetails({
   product,
+  initialView = "details",
   onClose,
 }: {
   product: Product | null;
+  /** « quote » ouvre directement le formulaire de devis sur-mesure. */
+  initialView?: ProductView;
   onClose: () => void;
 }) {
-  const { addToCart, favorites, toggleFavorite } = useShop();
+  const { addToCart, buyNow, setCartPanel, favorites, toggleFavorite } = useShop();
   const { account } = useAccount();
   const [mode, setMode] = useState<Mode>(defaultMode(product));
   const [view, setView] = useState<View>("details");
   const [reference, setReference] = useState<string | null>(null);
   const favorite = product ? favorites.includes(product.id) : false;
 
-  useEffect(() => {
-    setMode(defaultMode(product));
-    setView("details");
+  // Réinitialiser pendant le rendu (pas d'écran intermédiaire) quand on ouvre
+  // un autre produit ou un autre écran ; une simple mise à jour du produit ne change rien.
+  const openKey = product ? `${product.id}:${initialView}` : null;
+  const [shownKey, setShownKey] = useState<string | null>(null);
+  if (openKey !== shownKey) {
+    setShownKey(openKey);
+    const quote = initialView === "quote" && !!product?.allowCustom;
+    setMode(quote ? "custom" : defaultMode(product));
+    setView(quote ? "quote" : "details");
     setReference(null);
-    // Réinitialiser uniquement quand on ouvre un autre produit.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [product?.id]);
+  }
 
   if (!product) return null;
 
   const bothModes = product.allowStandard && product.allowCustom;
   const outOfStock = product.stock === "Rupture";
+  const productWhatsApp = shopWhatsAppForProduct(product);
   const shopWhatsApp =
     reference && SHOP.whatsapp
       ? whatsappUrl(
@@ -251,24 +261,48 @@ export function ProductDetails({
                         </div>
                       </div>
                     </div>
-                    <div className="mt-8 grid grid-cols-[1fr_auto] gap-2">
+                    <div className="mt-8 grid grid-cols-[minmax(0,1fr)_auto_auto] gap-2">
                       <button
                         type="button"
                         disabled={outOfStock}
                         onClick={() => {
-                          addToCart(product.id);
-                          toast.success(`${product.title} ajouté au panier`);
+                          buyNow(product.id);
+                          onClose();
                         }}
                         className="pill-button bg-primary text-primary-foreground hover:bg-espresso disabled:opacity-40"
                       >
                         <ShoppingBag className="h-4 w-4" />
-                        {outOfStock ? "Indisponible" : "Ajouter au panier"}
+                        {outOfStock ? "Indisponible" : "Commander maintenant"}
                       </button>
                       <FavoriteButton
                         active={favorite}
                         onClick={() => toggleFavorite(product.id)}
                       />
+                      {productWhatsApp && (
+                        <WhatsAppSquareLink
+                          href={productWhatsApp}
+                          label={`Parler de ${product.title} sur WhatsApp`}
+                          size="lg"
+                        />
+                      )}
                     </div>
+                    {!outOfStock && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          addToCart(product.id);
+                          toast.success(`${product.title} ajouté au panier`, {
+                            action: {
+                              label: "Voir le panier",
+                              onClick: () => setCartPanel("cart"),
+                            },
+                          });
+                        }}
+                        className="mt-2 flex w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-border px-5 py-3.5 text-xs font-bold transition-colors hover:bg-card"
+                      >
+                        <ShoppingBag className="h-4 w-4" /> Ajouter au panier
+                      </button>
+                    )}
                     {product.allowCustom && (
                       <button
                         type="button"
@@ -276,9 +310,10 @@ export function ProductDetails({
                           setMode("custom");
                           setView("quote");
                         }}
-                        className="mt-3 flex w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-border px-5 py-3.5 text-xs font-bold transition-colors hover:bg-card"
+                        className="mt-3 flex w-full cursor-pointer items-center justify-center gap-2 text-xs font-bold text-primary transition-colors hover:text-foreground"
                       >
-                        Autres dimensions ? Demander un devis <ArrowRight className="h-4 w-4" />
+                        Autres dimensions ? Demander un devis sur-mesure{" "}
+                        <ArrowRight className="h-4 w-4" />
                       </button>
                     )}
                   </>
@@ -322,7 +357,7 @@ export function ProductDetails({
                         </li>
                       ))}
                     </ol>
-                    <div className="mt-8 grid grid-cols-[1fr_auto] gap-2">
+                    <div className="mt-8 grid grid-cols-[minmax(0,1fr)_auto_auto] gap-2">
                       <button
                         type="button"
                         onClick={() => setView("quote")}
@@ -334,6 +369,13 @@ export function ProductDetails({
                         active={favorite}
                         onClick={() => toggleFavorite(product.id)}
                       />
+                      {productWhatsApp && (
+                        <WhatsAppSquareLink
+                          href={productWhatsApp}
+                          label={`Parler de ${product.title} sur WhatsApp`}
+                          size="lg"
+                        />
+                      )}
                     </div>
                   </>
                 )}
