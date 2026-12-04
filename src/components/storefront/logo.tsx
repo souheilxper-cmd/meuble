@@ -1,52 +1,34 @@
 import { Link } from "@tanstack/react-router";
+import { SHOP } from "@/lib/site";
 import { cn } from "@/lib/utils";
 
-export function Logo({ light = false, className }: { light?: boolean; className?: string }) {
+/** Logo BS Meuble (version claire pour les fonds sombres). */
+export function Logo({
+  light = false,
+  size = "md",
+  className,
+}: {
+  light?: boolean;
+  size?: "md" | "lg";
+  className?: string;
+}) {
   return (
     <Link
       to="/"
-      aria-label="Maison Nūr, accueil"
-      className={cn("group flex shrink-0 items-center gap-3", className)}
+      aria-label={`${SHOP.name}, accueil`}
+      className={cn("group flex shrink-0 items-center", className)}
     >
-      <span
+      <img
+        src={light ? SHOP.logo.light : SHOP.logo.dark}
+        alt={`${SHOP.name} — ${SHOP.tagline}`}
+        width={SHOP.logo.width}
+        height={SHOP.logo.height}
         className={cn(
-          "relative grid h-10 w-10 place-items-center rounded-xl transition-transform group-hover:-rotate-3",
-          light ? "bg-espresso-foreground text-espresso" : "bg-espresso text-espresso-foreground",
+          "w-auto select-none transition-opacity group-hover:opacity-80",
+          size === "lg" ? "h-[86px]" : "h-12 sm:h-[64px]",
         )}
-      >
-        <svg viewBox="0 0 28 28" className="h-6 w-6" fill="none" aria-hidden="true">
-          <path
-            d="M5 23V10L14 4l9 6v13"
-            stroke="currentColor"
-            strokeWidth="2.2"
-            strokeLinejoin="round"
-          />
-          <path
-            d="M10 23V13h8v10M7 23h14"
-            stroke="currentColor"
-            strokeWidth="2.2"
-            strokeLinejoin="round"
-          />
-        </svg>
-      </span>
-      <span className="leading-none">
-        <span
-          className={cn(
-            "block text-[15px] font-extrabold tracking-[0.16em]",
-            light && "text-espresso-foreground",
-          )}
-        >
-          MAISON NŪR
-        </span>
-        <span
-          className={cn(
-            "mt-1.5 block text-[8px] font-semibold uppercase tracking-[0.22em]",
-            light ? "text-espresso-foreground/60" : "text-muted-foreground",
-          )}
-        >
-          L'art d'habiter
-        </span>
-      </span>
+        draggable={false}
+      />
     </Link>
   );
 }

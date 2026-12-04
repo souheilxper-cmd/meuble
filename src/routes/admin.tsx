@@ -54,10 +54,10 @@ const descriptions: Record<Tab, string> = {
 export const Route = createFileRoute("/admin")({
   head: () => ({
     meta: [
-      { title: "Administration — Maison Nūr" },
+      { title: "Administration — BS Meuble" },
       {
         name: "description",
-        content: "Pilotez le catalogue, les commandes, les devis et la vitrine Maison Nūr.",
+        content: "Pilotez le catalogue, les commandes, les devis et la vitrine BS Meuble.",
       },
       { name: "robots", content: "noindex,nofollow" },
     ],

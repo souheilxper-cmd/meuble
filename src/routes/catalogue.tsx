@@ -27,13 +27,13 @@ export const Route = createFileRoute("/catalogue")({
   }),
   head: () => ({
     meta: [
-      { title: "Catalogue — Maison Nūr" },
+      { title: "Catalogue — BS Meuble" },
       {
         name: "description",
         content:
           "Explorez nos cuisines, portes d'entrée, chambres, dressings et meubles TV. Filtrez par univers, prix et matériau.",
       },
-      { property: "og:title", content: "Le catalogue Maison Nūr" },
+      { property: "og:title", content: "Le catalogue BS Meuble" },
       {
         property: "og:description",
         content: "Des meubles contemporains à personnaliser selon votre intérieur.",

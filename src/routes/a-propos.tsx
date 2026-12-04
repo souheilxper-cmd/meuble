@@ -5,13 +5,13 @@ import { StorefrontShell } from "@/components/storefront/storefront-shell";
 export const Route = createFileRoute("/a-propos")({
   head: () => ({
     meta: [
-      { title: "Notre atelier — Maison Nūr" },
+      { title: "Notre atelier — BS Meuble" },
       {
         name: "description",
         content:
-          "Rencontrez l'atelier Maison Nūr : dessin, menuiserie, matériaux nobles et installation sur mesure en Tunisie.",
+          "Rencontrez l'atelier BS Meuble : dessin, menuiserie, matériaux nobles et installation sur mesure en Tunisie.",
       },
-      { property: "og:title", content: "Le savoir-faire Maison Nūr" },
+      { property: "og:title", content: "Le savoir-faire BS Meuble" },
       {
         property: "og:description",
         content: "Des meubles dessinés avec intention et fabriqués avec précision en Tunisie.",
@@ -30,7 +30,7 @@ function AboutPage() {
         <div className="relative min-h-[560px] overflow-hidden rounded-[1.75rem] bg-espresso text-espresso-foreground">
           <img
             src="https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=1800&q=88"
-            alt="Intérieur réalisé par l'atelier Maison Nūr"
+            alt="Intérieur réalisé par l'atelier BS Meuble"
             className="absolute inset-0 h-full w-full object-cover opacity-60"
           />
           <div className="absolute inset-0 bg-gradient-to-t from-espresso via-espresso/50 to-transparent" />
@@ -67,7 +67,7 @@ function AboutPage() {
             matière, une proportion juste et un usage bien pensé suffisent à transformer une pièce.
           </p>
           <p className="mt-7 max-w-2xl text-xs leading-7 text-muted-foreground">
-            Maison Nūr réunit designers, menuisiers et poseurs autour d'une même exigence. Nous
+            BS Meuble réunit designers, menuisiers et poseurs autour d'une même exigence. Nous
             dessinons chaque projet dans son contexte, sélectionnons les matériaux pour leur beauté
             et leur tenue dans le temps, puis fabriquons localement avec un contrôle attentif de
             chaque détail.

@@ -1,5 +1,5 @@
 -- =====================================================================
--- Maison Nūr — catalogue de départ (15 meubles, 3 par catégorie)
+-- BS Meuble — catalogue de départ (15 meubles, 3 par catégorie)
 -- À exécuter APRÈS db/schema.sql. Ré-exécutable : les produits déjà
 -- présents (même id) ne sont pas écrasés.
 -- Généré depuis src/data/products.ts.

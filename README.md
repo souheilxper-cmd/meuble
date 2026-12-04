@@ -1,4 +1,4 @@
-# Maison Nūr — mobilier & agencement sur mesure
+# BS Meuble — mobilier & agencement sur mesure
 
 Storefront and admin dashboard for a Tunisian furniture and interior woodwork workshop.
 Customers can buy pieces in **standard size** (fixed price in DT, cash on delivery) or request a
@@ -105,8 +105,11 @@ caller's rows and never the internal admin notes.
 
 ## Customise
 
-- Shop phone, WhatsApp, email and address: [`src/lib/site.ts`](src/lib/site.ts). The WhatsApp
-  buttons for customers use the `whatsapp` number (currently +216 98 196 619).
+- Shop name, phone, WhatsApp, email, Facebook and Instagram links: [`src/lib/site.ts`](src/lib/site.ts).
+  Every page, the footer and the WhatsApp buttons read them from there.
+- Logo and icons: [`public/brand/`](public/brand) (`logo.webp` for light backgrounds,
+  `logo-light.webp` for dark ones), plus `public/favicon.ico` and `public/apple-touch-icon.png`.
+  The original artwork is `src/logo/logo_final.jpg`.
 - Home page texts, image and featured products: in the admin, tab **Page d'accueil**.
 - Woods and finishes offered in the quote form: `WOOD_FINISHES` in
   [`src/data/orders.ts`](src/data/orders.ts).

@@ -52,10 +52,10 @@ export const Route = createFileRoute("/compte")({
   }),
   head: () => ({
     meta: [
-      { title: "Mon compte — Maison Nūr" },
+      { title: "Mon compte — BS Meuble" },
       {
         name: "description",
-        content: "Suivez vos commandes et vos devis sur-mesure Maison Nūr.",
+        content: "Suivez vos commandes et vos devis sur-mesure BS Meuble.",
       },
       { name: "robots", content: "noindex" },
     ],

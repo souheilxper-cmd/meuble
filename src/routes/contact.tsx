@@ -1,16 +1,9 @@
 import { useId, useRef, useState, type FormEvent } from "react";
 import { Link, createFileRoute } from "@tanstack/react-router";
-import {
-  ArrowRight,
-  Check,
-  Clock3,
-  Loader2,
-  Mail,
-  MapPin,
-  MessageCircle,
-  Phone,
-} from "lucide-react";
+import { ArrowRight, Check, Clock3, Loader2, Mail, MapPin, Phone } from "lucide-react";
 import { toast } from "sonner";
+import { FacebookIcon, InstagramIcon } from "@/components/icons/social-icons";
+import { WhatsAppIcon } from "@/components/icons/whatsapp-icon";
 import { StorefrontShell } from "@/components/storefront/storefront-shell";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -25,13 +18,13 @@ import { useShop } from "@/store/shop";
 export const Route = createFileRoute("/contact")({
   head: () => ({
     meta: [
-      { title: "Contact & devis sur mesure — Maison Nūr" },
+      { title: "Contact & devis sur mesure — BS Meuble" },
       {
         name: "description",
         content:
           "Parlez de votre projet de mobilier ou d'agencement à notre atelier. Réponse sous 24 heures ouvrées.",
       },
-      { property: "og:title", content: "Votre projet sur mesure avec Maison Nūr" },
+      { property: "og:title", content: "Votre projet sur mesure avec BS Meuble" },
       {
         property: "og:description",
         content: "Une envie, des dimensions, un intérieur à transformer ? Parlons-en.",
@@ -138,7 +131,7 @@ function ContactPage() {
                 <span className="grid h-11 w-11 place-items-center rounded-full bg-card text-primary">
                   <MapPin className="h-4 w-4" />
                 </span>
-                {SHOP.address}
+                {SHOP.area}
               </p>
               <p className="flex items-center gap-4 text-xs font-bold">
                 <span className="grid h-11 w-11 place-items-center rounded-full bg-card text-primary">
@@ -153,12 +146,35 @@ function ContactPage() {
                   rel="noreferrer"
                   className="flex items-center gap-4 text-xs font-bold hover:text-primary"
                 >
-                  <span className="grid h-11 w-11 place-items-center rounded-full bg-card text-primary">
-                    <MessageCircle className="h-4 w-4" />
+                  <span className="grid h-11 w-11 place-items-center rounded-full bg-[#25D366] text-white">
+                    <WhatsAppIcon className="h-[18px] w-[18px]" />
                   </span>
                   Écrire sur WhatsApp
                 </a>
               )}
+            </div>
+            <div className="mt-8 flex items-center gap-3">
+              <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-muted-foreground">
+                Suivez-nous
+              </span>
+              <a
+                href={SHOP.social.facebook}
+                target="_blank"
+                rel="noreferrer"
+                aria-label={`${SHOP.name} sur Facebook`}
+                className="grid h-10 w-10 place-items-center rounded-full border border-border transition-colors hover:border-primary hover:text-primary"
+              >
+                <FacebookIcon className="h-4 w-4" />
+              </a>
+              <a
+                href={SHOP.social.instagram}
+                target="_blank"
+                rel="noreferrer"
+                aria-label={`${SHOP.name} sur Instagram (${SHOP.social.instagramHandle})`}
+                className="grid h-10 w-10 place-items-center rounded-full border border-border transition-colors hover:border-primary hover:text-primary"
+              >
+                <InstagramIcon className="h-4 w-4" />
+              </a>
             </div>
           </div>
           <div className="rounded-[1.75rem] bg-card p-6 sm:p-10 lg:p-12">

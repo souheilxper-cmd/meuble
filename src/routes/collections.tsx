@@ -38,13 +38,13 @@ const collections: {
 export const Route = createFileRoute("/collections")({
   head: () => ({
     meta: [
-      { title: "Collections & réalisations — Maison Nūr" },
+      { title: "Collections & réalisations — BS Meuble" },
       {
         name: "description",
         content:
-          "Découvrez les collections signatures et les réalisations sur mesure de l'atelier Maison Nūr.",
+          "Découvrez les collections signatures et les réalisations sur mesure de l'atelier BS Meuble.",
       },
-      { property: "og:title", content: "Les collections Maison Nūr" },
+      { property: "og:title", content: "Les collections BS Meuble" },
       {
         property: "og:description",
         content: "Trois histoires de matières, une même exigence de fabrication.",

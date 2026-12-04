@@ -23,13 +23,13 @@ import { useShop } from "@/store/shop";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Maison Nūr — Mobilier & agencement sur mesure en Tunisie" },
+      { title: "BS Meuble — Mobilier & agencement sur mesure en Tunisie" },
       {
         name: "description",
         content:
           "Cuisines, dressings, chambres, portes et meubles TV contemporains, dessinés et fabriqués sur mesure en Tunisie.",
       },
-      { property: "og:title", content: "Maison Nūr — L'art d'habiter" },
+      { property: "og:title", content: "BS Meuble — Mobilier moderne" },
       {
         property: "og:description",
         content:
@@ -120,7 +120,7 @@ function HomePage() {
           <div className="hero-enter-delay relative min-h-[470px] overflow-hidden sm:min-h-[570px] lg:min-h-full">
             <img
               src={homeSettings.heroImage}
-              alt="Salon contemporain aux matières naturelles signé Maison Nūr"
+              alt="Salon contemporain aux matières naturelles signé BS Meuble"
               className="absolute inset-0 h-full w-full object-cover"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-espresso/20 via-transparent to-transparent" />
@@ -284,7 +284,7 @@ function HomePage() {
         <div className="relative min-h-[430px] overflow-hidden rounded-[1.75rem] bg-espresso text-espresso-foreground">
           <img
             src="https://images.unsplash.com/photo-1595428774223-ef52624120d2?auto=format&fit=crop&w=1800&q=88"
-            alt="Collection sur mesure Maison Nūr"
+            alt="Collection sur mesure BS Meuble"
             className="absolute inset-0 h-full w-full object-cover opacity-55"
             loading="lazy"
           />

@@ -1,5 +1,5 @@
 -- =====================================================================
--- Maison Nūr — schéma Supabase (produits, commandes, demandes de devis)
+-- BS Meuble — schéma Supabase (produits, commandes, demandes de devis)
 --
 -- À exécuter une fois dans Supabase → SQL Editor → New query → Run.
 -- Le script est ré-exécutable : il ne supprime aucune donnée existante.

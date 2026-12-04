@@ -4,7 +4,7 @@ import { filterCatalog } from "@/lib/catalog";
 
 const baseFilters = { maxPrice: 20000, material: "Tous", sort: "selection" };
 
-describe("Catalogue Maison Nūr", () => {
+describe("Catalogue BS Meuble", () => {
   it("contains 15 products, with three products in each of the five requested categories", () => {
     expect(INITIAL_PRODUCTS).toHaveLength(15);
     for (const category of CATEGORIES) {

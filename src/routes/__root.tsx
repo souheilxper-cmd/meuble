@@ -18,6 +18,7 @@ import { isSupabaseConfigured } from "@/lib/supabase";
 import type { Product } from "@/data/products";
 import type { HomeSettings } from "@/data/site-settings";
 import { Toaster } from "@/components/ui/sonner";
+import { SHOP } from "@/lib/site";
 
 /**
  * Catalogue et réglages d'affichage lus côté serveur pour que les pages soient
@@ -99,19 +100,20 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Maison Nūr — L'art d'habiter" },
+      { title: "BS Meuble — Mobilier moderne" },
       {
         name: "description",
         content: "Mobilier contemporain et agencement sur mesure en Tunisie.",
       },
-      { name: "author", content: "Maison Nūr" },
-      { property: "og:title", content: "Maison Nūr" },
+      { name: "author", content: "BS Meuble" },
+      { property: "og:title", content: "BS Meuble" },
       {
         property: "og:description",
         content: "Mobilier contemporain et agencement sur mesure en Tunisie.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
+      { name: "theme-color", content: "#2b211b" },
     ],
     links: [
       { rel: "stylesheet", href: appCss },
@@ -121,7 +123,27 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         rel: "stylesheet",
         href: "https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap",
       },
-      { rel: "icon", href: "/favicon.ico", type: "image/x-icon" },
+      { rel: "icon", href: "/favicon.ico", sizes: "48x48" },
+      { rel: "icon", href: "/brand/icon-512.png", type: "image/png", sizes: "512x512" },
+      { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
+    ],
+    scripts: [
+      // Fiche entreprise pour Google (coordonnées et réseaux sociaux).
+      {
+        type: "application/ld+json",
+        children: JSON.stringify({
+          "@context": "https://schema.org",
+          "@type": "FurnitureStore",
+          name: SHOP.name,
+          slogan: SHOP.tagline,
+          description: "Mobilier moderne et agencement sur mesure en Tunisie.",
+          telephone: SHOP.phone,
+          email: SHOP.email,
+          areaServed: "TN",
+          address: { "@type": "PostalAddress", addressCountry: "TN" },
+          sameAs: [SHOP.social.facebook, SHOP.social.instagram],
+        }),
+      },
     ],
   }),
   loader: () => loadStorefront(),
