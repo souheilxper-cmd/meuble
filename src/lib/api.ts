@@ -59,6 +59,8 @@ export type OrderRow = {
   notes: string | null;
   admin_notes: string | null;
   created_at: string;
+  updated_at?: string;
+  delivered_at?: string | null;
   user_id?: string | null;
 };
 
@@ -84,6 +86,7 @@ export type QuoteRow = {
   status: string;
   created_at: string;
   updated_at: string;
+  delivered_at?: string | null;
   user_id?: string | null;
 };
 
@@ -153,6 +156,8 @@ export function orderFromRow(row: OrderRow): Order {
     notes: row.notes,
     adminNotes: row.admin_notes,
     createdAt: row.created_at,
+    updatedAt: row.updated_at ?? row.created_at,
+    deliveredAt: row.delivered_at ?? null,
     accountId: row.user_id ?? null,
   };
 }
@@ -183,6 +188,7 @@ export function quoteFromRow(row: QuoteRow): QuoteRequest {
     status: pick<QuoteStatus>(QUOTE_STATUSES, row.status, "En attente"),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
+    deliveredAt: row.delivered_at ?? null,
     accountId: row.user_id ?? null,
   };
 }

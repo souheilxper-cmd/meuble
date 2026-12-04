@@ -10,6 +10,23 @@ const publicKey = (
 export const isSupabaseConfigured = Boolean(url && publicKey);
 
 /**
+ * Configuration manifestement fausse (valeurs d'exemple de .env.example copiées
+ * telles quelles, ou adresse invalide) : le site ne peut joindre aucune base.
+ */
+export function configProblem(url?: string, key?: string): string | null {
+  if (!url || !key) return null;
+  if (/votre-projet|votre-cle|your-project|your-anon/i.test(`${url} ${key}`)) {
+    return "VITE_SUPABASE_URL et VITE_SUPABASE_ANON_KEY contiennent encore les valeurs d'exemple de .env.example.";
+  }
+  if (!/^https:\/\/[^/\s]+$/i.test(url.replace(/\/+$/, ""))) {
+    return `VITE_SUPABASE_URL n'est pas une adresse valide (« ${url} »).`;
+  }
+  return null;
+}
+
+export const supabaseConfigProblem = configProblem(url, publicKey);
+
+/**
  * Client Supabase partagé, ou null sans configuration : l'application passe
  * alors en mode démo (données dans le navigateur).
  *

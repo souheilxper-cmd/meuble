@@ -18,6 +18,7 @@ import {
   type QuoteInput,
   type QuotePatch,
   type QuoteRequest,
+  withStatusPatch,
 } from "@/data/orders";
 import { DEFAULT_HOME_SETTINGS, homeSettingsFrom, type HomeSettings } from "@/data/site-settings";
 import * as api from "@/lib/api";
@@ -475,7 +476,11 @@ export function ShopProvider({
     async (orderId: string, patch: OrderPatch) => {
       const previous = ordersRef.current;
       setOrders((current) =>
-        current.map((order) => (order.id === orderId ? { ...order, ...patch } : order)),
+        current.map((order) =>
+          order.id === orderId
+            ? withStatusPatch(order, { ...patch, updatedAt: new Date().toISOString() })
+            : order,
+        ),
       );
       if (mode === "local") return;
       try {
@@ -494,7 +499,9 @@ export function ShopProvider({
       const previous = quotesRef.current;
       const updatedAt = new Date().toISOString();
       setQuotes((current) =>
-        current.map((quote) => (quote.id === quoteId ? { ...quote, ...patch, updatedAt } : quote)),
+        current.map((quote) =>
+          quote.id === quoteId ? withStatusPatch(quote, { ...patch, updatedAt }) : quote,
+        ),
       );
       if (mode === "local") return;
       try {

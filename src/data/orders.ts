@@ -29,6 +29,9 @@ export type Order = {
   notes: string | null;
   adminNotes: string | null;
   createdAt: string;
+  updatedAt?: string;
+  /** Date de passage à « Livré » (null tant que la commande n'est pas livrée). */
+  deliveredAt?: string | null;
   /** Compte client qui a passé la commande (absent ou null = sans compte). */
   accountId?: string | null;
 };
@@ -64,6 +67,8 @@ export type QuoteRequest = {
   status: QuoteStatus;
   createdAt: string;
   updatedAt: string;
+  /** Date de passage à « Livré » (null tant que le projet n'est pas livré). */
+  deliveredAt?: string | null;
   /** Compte client qui a envoyé la demande (absent ou null = sans compte). */
   accountId?: string | null;
 };
@@ -251,3 +256,18 @@ export const DEMO_QUOTES: QuoteRequest[] = [
     updatedAt: "2026-11-20T12:00:00.000Z",
   },
 ];
+
+/**
+ * Applique une modification d'admin en tenant la date de livraison à jour,
+ * comme le fait la base (trigger set_delivered_at) : posée au passage à
+ * « Livré », effacée si la commande ou le devis en ressort.
+ */
+export function withStatusPatch<T extends { status: string; deliveredAt?: string | null }>(
+  item: T,
+  patch: Partial<T>,
+  now = new Date().toISOString(),
+): T {
+  const next: T = { ...item, ...patch };
+  if (patch.status === undefined || patch.status === item.status) return next;
+  return { ...next, deliveredAt: patch.status === "Livré" ? now : null };
+}

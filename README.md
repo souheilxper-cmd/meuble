@@ -25,7 +25,10 @@ Supabase (Postgres, Auth, Row Level Security) · Vercel.
   follow their own orders and quotes, including the quote price, with a progress bar. Ordering
   without an account still works.
 - **Admin `/admin`** (Supabase login, admins only):
-  - overview built from real data
+  - overview built from real data. Payment is on delivery, so the **chiffre d'affaires** counts
+    what is delivered: standard orders and sur-mesure quotes (with their quoted price) marked
+    _Livré_, in the month of delivery. Confirmed or in-production work shows apart as
+    **En cours**, and a delivered quote without a price is flagged until you add it.
   - **Demandes de devis**: dimensions and notes, quote price, the 6 statuses, and
     pre-filled WhatsApp and phone buttons
   - **Commandes**: statuses and internal notes

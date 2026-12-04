@@ -1,8 +1,17 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { ArrowLeft, Loader2, LockKeyhole, LogOut, ShieldAlert, Wrench } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowLeft,
+  Loader2,
+  LockKeyhole,
+  LogOut,
+  ShieldAlert,
+  Wrench,
+} from "lucide-react";
 import { Logo } from "@/components/storefront/logo";
 import { Input } from "@/components/ui/input";
+import { supabaseConfigProblem } from "@/lib/supabase";
 
 function GateShell({ children }: { children: ReactNode }) {
   return (
@@ -63,6 +72,20 @@ export function AdminLogin({
         Connectez-vous avec votre compte administrateur pour gérer le catalogue, les commandes et
         les devis.
       </p>
+      {supabaseConfigProblem && (
+        <div
+          role="alert"
+          className="mt-5 rounded-xl border border-destructive/30 bg-destructive/5 p-3.5 text-[11px] leading-5 text-destructive"
+        >
+          <p className="flex items-center gap-2 font-bold">
+            <AlertTriangle className="h-4 w-4 shrink-0" /> Site non relié à Supabase
+          </p>
+          <p className="mt-1.5">
+            {supabaseConfigProblem} Dans Vercel → Settings → Environment Variables, mettez la vraie
+            adresse et la clé publique de votre projet, puis redéployez.
+          </p>
+        </div>
+      )}
       <form onSubmit={submit} className="mt-6 space-y-4">
         <label className="grid gap-2 text-[10px] font-bold">
           E-mail

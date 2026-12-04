@@ -56,6 +56,26 @@ begin
 end;
 $$;
 
+-- Date de livraison : posée quand le statut passe à « Livré », effacée s'il en
+-- ressort. Le chiffre d'affaires compte une vente le jour de sa livraison
+-- (paiement à la livraison).
+create or replace function public.set_delivered_at()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if new.status = 'Livré' then
+    if tg_op = 'INSERT' or old.status is distinct from 'Livré' then
+      new.delivered_at := now();
+    end if;
+  else
+    new.delivered_at := null;
+  end if;
+  return new;
+end;
+$$;
+
 -- ---------------------------------------------------------------------
 -- Produits
 -- ---------------------------------------------------------------------
@@ -146,6 +166,20 @@ create trigger orders_set_updated_at
   before update on public.orders
   for each row execute function public.set_updated_at();
 
+-- Date de livraison (voir set_delivered_at). Les commandes déjà livrées avant
+-- cette colonne reprennent leur dernière mise à jour, sans la modifier.
+alter table public.orders add column if not exists delivered_at timestamptz;
+alter table public.orders disable trigger orders_set_updated_at;
+update public.orders set delivered_at = updated_at
+  where status = 'Livré' and delivered_at is null;
+alter table public.orders enable trigger orders_set_updated_at;
+create index if not exists orders_delivered_at_idx on public.orders (delivered_at);
+
+drop trigger if exists orders_set_delivered_at on public.orders;
+create trigger orders_set_delivered_at
+  before insert or update of status on public.orders
+  for each row execute function public.set_delivered_at();
+
 alter table public.orders enable row level security;
 
 drop policy if exists "orders: lecture admin" on public.orders;
@@ -207,6 +241,18 @@ drop trigger if exists quote_requests_set_updated_at on public.quote_requests;
 create trigger quote_requests_set_updated_at
   before update on public.quote_requests
   for each row execute function public.set_updated_at();
+
+alter table public.quote_requests add column if not exists delivered_at timestamptz;
+alter table public.quote_requests disable trigger quote_requests_set_updated_at;
+update public.quote_requests set delivered_at = updated_at
+  where status = 'Livré' and delivered_at is null;
+alter table public.quote_requests enable trigger quote_requests_set_updated_at;
+create index if not exists quote_requests_delivered_at_idx on public.quote_requests (delivered_at);
+
+drop trigger if exists quote_requests_set_delivered_at on public.quote_requests;
+create trigger quote_requests_set_delivered_at
+  before insert or update of status on public.quote_requests
+  for each row execute function public.set_delivered_at();
 
 alter table public.quote_requests enable row level security;
 
