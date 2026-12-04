@@ -17,10 +17,12 @@ export type Product = {
   badge?: string;
 };
 
-const img = (id: string) =>
-  `https://images.unsplash.com/${id}?auto=format&fit=crop&w=1400&q=88`;
+const img = (id: string) => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=1400&q=88`;
 
-export const CATEGORY_DETAILS: Record<Category, { image: string; subtitle: string; number: string }> = {
+export const CATEGORY_DETAILS: Record<
+  Category,
+  { image: string; subtitle: string; number: string }
+> = {
   Cuisine: {
     image: img("photo-1556912172-45b7abe8b7e1"),
     subtitle: "Cuisines & rangements",
@@ -57,7 +59,8 @@ export const INITIAL_PRODUCTS: Product[] = [
     dimensions: "L 320 × P 65 × H 240 cm",
     materials: ["MDF laqué", "Chêne", "Quartz"],
     image: img("photo-1556912172-45b7abe8b7e1"),
-    description: "Une cuisine linéaire aux façades mates, réchauffée par des niches en chêne naturel et un plan de travail en quartz.",
+    description:
+      "Une cuisine linéaire aux façades mates, réchauffée par des niches en chêne naturel et un plan de travail en quartz.",
     stock: "Sur commande",
     featured: true,
     badge: "Signature",
@@ -70,7 +73,8 @@ export const INITIAL_PRODUCTS: Product[] = [
     dimensions: "L 380 × P 70 × H 250 cm",
     materials: ["Bois massif", "MDF laqué", "Céramique"],
     image: img("photo-1600489000022-c2086d79f9d4"),
-    description: "Un îlot généreux et des lignes architecturales pour une cuisine pensée comme une véritable pièce à vivre.",
+    description:
+      "Un îlot généreux et des lignes architecturales pour une cuisine pensée comme une véritable pièce à vivre.",
     stock: "Sur commande",
     featured: false,
     badge: "Nouveau",
@@ -83,7 +87,8 @@ export const INITIAL_PRODUCTS: Product[] = [
     dimensions: "L 280 × P 60 × H 220 cm",
     materials: ["MDF laqué", "Noyer", "Compact"],
     image: img("photo-1600566752229-250ed79470f8"),
-    description: "Des façades sans poignées, un éclairage intégré et des rangements optimisés pour les espaces urbains.",
+    description:
+      "Des façades sans poignées, un éclairage intégré et des rangements optimisés pour les espaces urbains.",
     stock: "En stock",
     featured: true,
   },
@@ -95,7 +100,8 @@ export const INITIAL_PRODUCTS: Product[] = [
     dimensions: "L 110 × H 240 cm",
     materials: ["Bois massif", "Acier", "Verre"],
     image: img("photo-1538766017398-415434a31a5b"),
-    description: "Une porte d'entrée monolithique en bois massif, sécurisée par une serrure multipoints et des inserts métalliques.",
+    description:
+      "Une porte d'entrée monolithique en bois massif, sécurisée par une serrure multipoints et des inserts métalliques.",
     stock: "Sur commande",
     featured: true,
     badge: "Sur mesure",
@@ -108,7 +114,8 @@ export const INITIAL_PRODUCTS: Product[] = [
     dimensions: "L 120 × H 260 cm",
     materials: ["Noyer", "Aluminium", "Verre"],
     image: img("photo-1558997519-83ea9252edf8"),
-    description: "Le noyer vertical rencontre un vitrage sablé pour une entrée lumineuse, confidentielle et parfaitement isolée.",
+    description:
+      "Le noyer vertical rencontre un vitrage sablé pour une entrée lumineuse, confidentielle et parfaitement isolée.",
     stock: "Sur commande",
     featured: false,
   },
@@ -120,7 +127,8 @@ export const INITIAL_PRODUCTS: Product[] = [
     dimensions: "L 100 × H 215 cm",
     materials: ["Chêne", "Acier"],
     image: img("photo-1605146769289-440113cc3d00"),
-    description: "Un design essentiel aux veines apparentes, avec finition huilée et quincaillerie noire minimaliste.",
+    description:
+      "Un design essentiel aux veines apparentes, avec finition huilée et quincaillerie noire minimaliste.",
     stock: "En stock",
     featured: false,
   },
@@ -132,7 +140,8 @@ export const INITIAL_PRODUCTS: Product[] = [
     dimensions: "Lit 180 × 200 cm · 2 chevets",
     materials: ["Chêne", "Lin", "MDF laqué"],
     image: img("photo-1505693416388-ac5ce068fe85"),
-    description: "Une tête de lit enveloppante en chêne et lin, accompagnée de deux chevets suspendus aux tiroirs silencieux.",
+    description:
+      "Une tête de lit enveloppante en chêne et lin, accompagnée de deux chevets suspendus aux tiroirs silencieux.",
     stock: "En stock",
     featured: true,
     badge: "Best-seller",
@@ -145,7 +154,8 @@ export const INITIAL_PRODUCTS: Product[] = [
     dimensions: "L 190 × P 220 × H 110 cm",
     materials: ["Noyer", "Bouclé", "MDF laqué"],
     image: img("photo-1616594039964-ae9021a400a0"),
-    description: "Des angles adoucis et une tête de lit textile pour créer une chambre calme, tactile et intemporelle.",
+    description:
+      "Des angles adoucis et une tête de lit textile pour créer une chambre calme, tactile et intemporelle.",
     stock: "Sur commande",
     featured: false,
   },
@@ -157,7 +167,8 @@ export const INITIAL_PRODUCTS: Product[] = [
     dimensions: "L 50 × P 40 × H 48 cm · la paire",
     materials: ["Bois massif", "Chêne"],
     image: img("photo-1532372320572-cda25653a26d"),
-    description: "Deux chevets sculptés dans la masse, avec tiroir invisible et finition naturelle mate.",
+    description:
+      "Deux chevets sculptés dans la masse, avec tiroir invisible et finition naturelle mate.",
     stock: "En stock",
     featured: false,
   },
@@ -169,7 +180,8 @@ export const INITIAL_PRODUCTS: Product[] = [
     dimensions: "L 360 × P 60 × H 270 cm",
     materials: ["MDF laqué", "Chêne", "Verre"],
     image: img("photo-1595428774223-ef52624120d2"),
-    description: "Un vestiaire ouvert rythmé par le chêne, avec penderies, tiroirs et éclairage LED à intensité variable.",
+    description:
+      "Un vestiaire ouvert rythmé par le chêne, avec penderies, tiroirs et éclairage LED à intensité variable.",
     stock: "Sur commande",
     featured: true,
     badge: "Sur mesure",
@@ -182,7 +194,8 @@ export const INITIAL_PRODUCTS: Product[] = [
     dimensions: "L 420 × P 65 × H 280 cm",
     materials: ["Noyer", "Aluminium", "Verre"],
     image: img("photo-1558997519-83ea9252edf8"),
-    description: "Des portes vitrées profilées et des modules intérieurs ajustables pour exposer et protéger votre garde-robe.",
+    description:
+      "Des portes vitrées profilées et des modules intérieurs ajustables pour exposer et protéger votre garde-robe.",
     stock: "Sur commande",
     featured: false,
   },
@@ -194,7 +207,8 @@ export const INITIAL_PRODUCTS: Product[] = [
     dimensions: "L 240 × P 58 × H 240 cm",
     materials: ["MDF laqué", "Mélaminé"],
     image: img("photo-1595428774223-ef52624120d2"),
-    description: "Une composition compacte et évolutive qui exploite chaque centimètre sans alourdir la chambre.",
+    description:
+      "Une composition compacte et évolutive qui exploite chaque centimètre sans alourdir la chambre.",
     stock: "En stock",
     featured: false,
   },
@@ -206,7 +220,8 @@ export const INITIAL_PRODUCTS: Product[] = [
     dimensions: "L 240 × P 45 × H 52 cm",
     materials: ["Noyer", "MDF laqué"],
     image: img("photo-1594026112284-02bb6f3352fe"),
-    description: "Un meuble bas en noyer, animé par des façades rainurées et un passage de câbles totalement dissimulé.",
+    description:
+      "Un meuble bas en noyer, animé par des façades rainurées et un passage de câbles totalement dissimulé.",
     stock: "En stock",
     featured: true,
     badge: "Nouveau",
@@ -219,7 +234,8 @@ export const INITIAL_PRODUCTS: Product[] = [
     dimensions: "L 200 x P 42 x H 55 cm",
     materials: ["Chêne", "Acier"],
     image: img("photo-1598928506311-c55ded91a20c"),
-    description: "Un volume flottant aux lignes pures, avec trois rangements et une finition chêne brossé.",
+    description:
+      "Un volume flottant aux lignes pures, avec trois rangements et une finition chêne brossé.",
     stock: "En stock",
     featured: false,
   },
@@ -231,7 +247,8 @@ export const INITIAL_PRODUCTS: Product[] = [
     dimensions: "L 300 × P 48 × H 58 cm",
     materials: ["MDF laqué", "Pierre", "Noyer"],
     image: img("photo-1586023492125-27b2c045efd7"),
-    description: "Une console spectaculaire habillée de pierre et de noyer, dessinée pour les grands espaces de réception.",
+    description:
+      "Une console spectaculaire habillée de pierre et de noyer, dessinée pour les grands espaces de réception.",
     stock: "Sur commande",
     featured: true,
   },
@@ -252,4 +269,5 @@ export const ALL_MATERIALS = [
 export const formatPrice = (price: number) =>
   `${new Intl.NumberFormat("fr-TN", { maximumFractionDigits: 0 }).format(price)} DT`;
 
-export const findProduct = (id: string, products: Product[]) => products.find((product) => product.id === id);
+export const findProduct = (id: string, products: Product[]) =>
+  products.find((product) => product.id === id);

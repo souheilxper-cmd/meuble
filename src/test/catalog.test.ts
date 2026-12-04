@@ -19,15 +19,30 @@ describe("Catalogue Maison Nūr", () => {
   });
 
   it("applies the maximum price in TND", () => {
-    const result = filterCatalog(INITIAL_PRODUCTS, { ...baseFilters, maxPrice: 3000, sort: "price-asc" });
-    expect(result.map((product) => product.id)).toEqual(["chambre-silo", "tv-strate", "tv-onde", "porte-origine"]);
+    const result = filterCatalog(INITIAL_PRODUCTS, {
+      ...baseFilters,
+      maxPrice: 3000,
+      sort: "price-asc",
+    });
+    expect(result.map((product) => product.id)).toEqual([
+      "chambre-silo",
+      "tv-strate",
+      "tv-onde",
+      "porte-origine",
+    ]);
     expect(result.every((product) => product.price <= 3000)).toBe(true);
   });
 
   it("filters materials and sorts prices from low to high", () => {
-    const result = filterCatalog(INITIAL_PRODUCTS, { ...baseFilters, material: "Chêne", sort: "price-asc" });
+    const result = filterCatalog(INITIAL_PRODUCTS, {
+      ...baseFilters,
+      material: "Chêne",
+      sort: "price-asc",
+    });
     expect(result.length).toBeGreaterThan(0);
     expect(result.every((product) => product.materials.includes("Chêne"))).toBe(true);
-    expect(result.map((product) => product.price)).toEqual([...result.map((product) => product.price)].sort((a, b) => a - b));
+    expect(result.map((product) => product.price)).toEqual(
+      [...result.map((product) => product.price)].sort((a, b) => a - b),
+    );
   });
 });

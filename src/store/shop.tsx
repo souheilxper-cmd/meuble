@@ -1,4 +1,12 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
 import { INITIAL_PRODUCTS, type Product } from "@/data/products";
 
 export type CartLine = { productId: string; quantity: number };
@@ -19,7 +27,12 @@ export type Order = {
 export const INITIAL_ORDERS: Order[] = [
   {
     id: "CMD-1048",
-    customer: { name: "Ines Ben Salah", email: "ines@example.tn", phone: "+216 22 418 630", address: "La Marsa" },
+    customer: {
+      name: "Ines Ben Salah",
+      email: "ines@example.tn",
+      phone: "+216 22 418 630",
+      address: "La Marsa",
+    },
     items: [{ productId: "cuisine-neroli", title: "Cuisine Néroli", quantity: 1, price: 12800 }],
     total: 12800,
     status: "En fabrication",
@@ -28,7 +41,12 @@ export const INITIAL_ORDERS: Order[] = [
   },
   {
     id: "CMD-1047",
-    customer: { name: "Ahmed Trabelsi", email: "ahmed@example.tn", phone: "+216 98 304 552", address: "Ennasr" },
+    customer: {
+      name: "Ahmed Trabelsi",
+      email: "ahmed@example.tn",
+      phone: "+216 98 304 552",
+      address: "Ennasr",
+    },
     items: [{ productId: "chambre-alba", title: "Chambre Alba", quantity: 1, price: 5200 }],
     total: 5200,
     status: "Livré",
@@ -37,7 +55,12 @@ export const INITIAL_ORDERS: Order[] = [
   },
   {
     id: "CMD-1046",
-    customer: { name: "Syrine Gharbi", email: "syrine@example.tn", phone: "+216 55 714 820", address: "Gammarth" },
+    customer: {
+      name: "Syrine Gharbi",
+      email: "syrine@example.tn",
+      phone: "+216 55 714 820",
+      address: "Gammarth",
+    },
     items: [{ productId: "dressing-arc", title: "Dressing Arc", quantity: 1, price: 9800 }],
     total: 9800,
     status: "En attente",
@@ -47,7 +70,12 @@ export const INITIAL_ORDERS: Order[] = [
   },
   {
     id: "CMD-1045",
-    customer: { name: "Mehdi Ayari", email: "mehdi@example.tn", phone: "+216 29 176 308", address: "Ariana" },
+    customer: {
+      name: "Mehdi Ayari",
+      email: "mehdi@example.tn",
+      phone: "+216 29 176 308",
+      address: "Ariana",
+    },
     items: [{ productId: "tv-onde", title: "Meuble TV Onde", quantity: 1, price: 2390 }],
     total: 2390,
     status: "Livré",
@@ -56,7 +84,12 @@ export const INITIAL_ORDERS: Order[] = [
   },
   {
     id: "CMD-1044",
-    customer: { name: "Nadia Khelifi", email: "nadia@example.tn", phone: "+216 24 803 419", address: "Nabeul" },
+    customer: {
+      name: "Nadia Khelifi",
+      email: "nadia@example.tn",
+      phone: "+216 24 803 419",
+      address: "Nabeul",
+    },
     items: [{ productId: "porte-atlas", title: "Porte Atlas", quantity: 1, price: 3900 }],
     total: 3900,
     status: "En fabrication",
@@ -65,7 +98,12 @@ export const INITIAL_ORDERS: Order[] = [
   },
   {
     id: "CMD-1043",
-    customer: { name: "Walid Mansour", email: "walid@example.tn", phone: "+216 52 210 678", address: "Sousse" },
+    customer: {
+      name: "Walid Mansour",
+      email: "walid@example.tn",
+      phone: "+216 52 210 678",
+      address: "Sousse",
+    },
     items: [{ productId: "cuisine-ligne", title: "Cuisine Ligne 04", quantity: 1, price: 8900 }],
     total: 8900,
     status: "Livré",
@@ -130,7 +168,9 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       return {
         ...current,
         cart: existing
-          ? current.cart.map((line) => line.productId === productId ? { ...line, quantity: line.quantity + quantity } : line)
+          ? current.cart.map((line) =>
+              line.productId === productId ? { ...line, quantity: line.quantity + quantity } : line,
+            )
           : [...current.cart, { productId, quantity }],
       };
     });
@@ -139,14 +179,20 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   const updateQuantity = useCallback((productId: string, quantity: number) => {
     setState((current) => ({
       ...current,
-      cart: quantity <= 0
-        ? current.cart.filter((line) => line.productId !== productId)
-        : current.cart.map((line) => line.productId === productId ? { ...line, quantity } : line),
+      cart:
+        quantity <= 0
+          ? current.cart.filter((line) => line.productId !== productId)
+          : current.cart.map((line) =>
+              line.productId === productId ? { ...line, quantity } : line,
+            ),
     }));
   }, []);
 
   const removeFromCart = useCallback((productId: string) => {
-    setState((current) => ({ ...current, cart: current.cart.filter((line) => line.productId !== productId) }));
+    setState((current) => ({
+      ...current,
+      cart: current.cart.filter((line) => line.productId !== productId),
+    }));
   }, []);
 
   const toggleFavorite = useCallback((productId: string) => {
@@ -162,7 +208,10 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     setState((current) => ({ ...current, products: [product, ...current.products] }));
   }, []);
   const updateProduct = useCallback((product: Product) => {
-    setState((current) => ({ ...current, products: current.products.map((item) => item.id === product.id ? product : item) }));
+    setState((current) => ({
+      ...current,
+      products: current.products.map((item) => (item.id === product.id ? product : item)),
+    }));
   }, []);
   const deleteProduct = useCallback((productId: string) => {
     setState((current) => ({
@@ -173,24 +222,36 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     }));
   }, []);
 
-  const createOrder = useCallback((customer: Customer) => {
-    if (!state.cart.length) return undefined;
-    const items = state.cart.flatMap((line) => {
-      const product = state.products.find((item) => item.id === line.productId);
-      return product ? [{ productId: product.id, title: product.title, quantity: line.quantity, price: product.price }] : [];
-    });
-    const order: Order = {
-      id: `CMD-${Date.now().toString().slice(-6)}`,
-      customer,
-      items,
-      total: items.reduce((sum, item) => sum + item.price * item.quantity, 0),
-      status: "En attente",
-      createdAt: new Date().toISOString().slice(0, 10),
-      type: "Commande",
-    };
-    setState((current) => ({ ...current, orders: [order, ...current.orders], cart: [] }));
-    return order;
-  }, [state.cart, state.products]);
+  const createOrder = useCallback(
+    (customer: Customer) => {
+      if (!state.cart.length) return undefined;
+      const items = state.cart.flatMap((line) => {
+        const product = state.products.find((item) => item.id === line.productId);
+        return product
+          ? [
+              {
+                productId: product.id,
+                title: product.title,
+                quantity: line.quantity,
+                price: product.price,
+              },
+            ]
+          : [];
+      });
+      const order: Order = {
+        id: `CMD-${Date.now().toString().slice(-6)}`,
+        customer,
+        items,
+        total: items.reduce((sum, item) => sum + item.price * item.quantity, 0),
+        status: "En attente",
+        createdAt: new Date().toISOString().slice(0, 10),
+        type: "Commande",
+      };
+      setState((current) => ({ ...current, orders: [order, ...current.orders], cart: [] }));
+      return order;
+    },
+    [state.cart, state.products],
+  );
 
   const createQuote = useCallback((product: Product, customer: Customer, notes: string) => {
     const quote: Order = {
@@ -223,27 +284,47 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const updateOrderStatus = useCallback((orderId: string, status: OrderStatus) => {
-    setState((current) => ({ ...current, orders: current.orders.map((order) => order.id === orderId ? { ...order, status } : order) }));
+    setState((current) => ({
+      ...current,
+      orders: current.orders.map((order) => (order.id === orderId ? { ...order, status } : order)),
+    }));
   }, []);
 
   const resetDemo = useCallback(() => setState(defaultState), []);
 
-  const value = useMemo<ShopContextValue>(() => ({
-    ...state,
-    cartCount: state.cart.reduce((sum, line) => sum + line.quantity, 0),
-    addToCart,
-    updateQuantity,
-    removeFromCart,
-    toggleFavorite,
-    addProduct,
-    updateProduct,
-    deleteProduct,
-    createOrder,
-    createQuote,
-    createInquiry,
-    updateOrderStatus,
-    resetDemo,
-  }), [state, addToCart, updateQuantity, removeFromCart, toggleFavorite, addProduct, updateProduct, deleteProduct, createOrder, createQuote, createInquiry, updateOrderStatus, resetDemo]);
+  const value = useMemo<ShopContextValue>(
+    () => ({
+      ...state,
+      cartCount: state.cart.reduce((sum, line) => sum + line.quantity, 0),
+      addToCart,
+      updateQuantity,
+      removeFromCart,
+      toggleFavorite,
+      addProduct,
+      updateProduct,
+      deleteProduct,
+      createOrder,
+      createQuote,
+      createInquiry,
+      updateOrderStatus,
+      resetDemo,
+    }),
+    [
+      state,
+      addToCart,
+      updateQuantity,
+      removeFromCart,
+      toggleFavorite,
+      addProduct,
+      updateProduct,
+      deleteProduct,
+      createOrder,
+      createQuote,
+      createInquiry,
+      updateOrderStatus,
+      resetDemo,
+    ],
+  );
 
   return <ShopContext.Provider value={value}>{children}</ShopContext.Provider>;
 }
