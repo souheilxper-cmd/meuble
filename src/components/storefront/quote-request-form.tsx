@@ -7,6 +7,7 @@ import { Field, fieldProps, focusFirstError } from "@/components/field";
 import { WOOD_FINISHES } from "@/data/orders";
 import type { Product } from "@/data/products";
 import { parseForm, parseStandardDimensions, quoteFormSchema, type FieldErrors } from "@/lib/forms";
+import { useAccount } from "@/store/account";
 import { useShop } from "@/store/shop";
 
 const inputClass = "h-11 rounded-xl bg-card";
@@ -22,6 +23,8 @@ export function QuoteRequestForm({
   onSubmitted: (reference: string) => void;
 }) {
   const { submitQuote } = useShop();
+  const { account } = useAccount();
+  const profile = account?.profile;
   const prefix = useId();
   const formRef = useRef<HTMLFormElement>(null);
   const [errors, setErrors] = useState<FieldErrors>({});
@@ -167,11 +170,17 @@ export function QuoteRequestForm({
             Vos coordonnées
           </legend>
           <Field prefix={prefix} name="name" label="Nom complet *" errors={errors}>
-            <Input {...props("name")} autoComplete="name" className={inputClass} />
+            <Input
+              {...props("name")}
+              defaultValue={profile?.name}
+              autoComplete="name"
+              className={inputClass}
+            />
           </Field>
           <Field prefix={prefix} name="phone" label="Téléphone / WhatsApp *" errors={errors}>
             <Input
               {...props("phone")}
+              defaultValue={profile?.phone}
               type="tel"
               autoComplete="tel"
               placeholder="+216 ..."
@@ -179,10 +188,21 @@ export function QuoteRequestForm({
             />
           </Field>
           <Field prefix={prefix} name="city" label="Ville *" errors={errors}>
-            <Input {...props("city")} autoComplete="address-level2" className={inputClass} />
+            <Input
+              {...props("city")}
+              defaultValue={profile?.city}
+              autoComplete="address-level2"
+              className={inputClass}
+            />
           </Field>
           <Field prefix={prefix} name="email" label="E-mail (facultatif)" errors={errors}>
-            <Input {...props("email")} type="email" autoComplete="email" className={inputClass} />
+            <Input
+              {...props("email")}
+              defaultValue={account?.email}
+              type="email"
+              autoComplete="email"
+              className={inputClass}
+            />
           </Field>
         </fieldset>
 

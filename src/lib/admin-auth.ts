@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
+import { friendlyAuthError } from "@/lib/auth-errors";
 import { supabase } from "@/lib/supabase";
 
 /**
@@ -23,15 +24,6 @@ export type AdminAuth = {
 };
 
 const localStatus: AdminAuthStatus = import.meta.env.DEV ? "demo" : "unconfigured";
-
-function friendlyAuthError(message: string) {
-  if (/invalid login credentials/i.test(message)) return "E-mail ou mot de passe incorrect.";
-  if (/email not confirmed/i.test(message)) return "Adresse e-mail non confirmée dans Supabase.";
-  if (/rate limit|too many/i.test(message)) return "Trop de tentatives, réessayez dans un instant.";
-  if (/failed to fetch|network/i.test(message))
-    return "Connexion impossible, vérifiez votre réseau.";
-  return message;
-}
 
 export function useAdminAuth(): AdminAuth {
   // undefined = session encore inconnue (premier rendu et rendu serveur).
@@ -73,7 +65,7 @@ export function useAdminAuth(): AdminAuth {
   const signIn = useCallback(async (email: string, password: string) => {
     if (!supabase) return "Supabase n'est pas configuré.";
     const { error } = await supabase.auth.signInWithPassword({ email, password });
-    return error ? friendlyAuthError(error.message) : null;
+    return error ? friendlyAuthError(error) : null;
   }, []);
 
   const signOut = useCallback(async () => {

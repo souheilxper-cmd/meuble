@@ -12,6 +12,7 @@ import { useEffect, type ReactNode } from "react";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { ShopProvider } from "@/store/shop";
+import { AccountProvider } from "@/store/account";
 import { fetchProducts } from "@/lib/api";
 import { isSupabaseConfigured } from "@/lib/supabase";
 import type { Product } from "@/data/products";
@@ -140,10 +141,12 @@ function RootComponent() {
   const { catalog } = Route.useLoaderData();
   return (
     <QueryClientProvider client={queryClient}>
-      <ShopProvider initialProducts={catalog}>
-        <Outlet />
-        <Toaster position="bottom-right" richColors />
-      </ShopProvider>
+      <AccountProvider>
+        <ShopProvider initialProducts={catalog}>
+          <Outlet />
+          <Toaster position="bottom-right" richColors />
+        </ShopProvider>
+      </AccountProvider>
     </QueryClientProvider>
   );
 }

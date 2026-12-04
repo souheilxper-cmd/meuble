@@ -32,5 +32,6 @@ use the editor.
 ## Architecture
 
 - Keep the storefront and admin on the shared `ShopProvider` state layer so catalogue, cart, orders and featured products update together. With `VITE_SUPABASE_URL` + `VITE_SUPABASE_ANON_KEY` set it reads and writes the user's own Supabase project through `src/lib/api.ts`; without them it falls back to browser-stored demo data.
+- Customer accounts live in `AccountProvider` (`src/store/account.tsx`), which wraps `ShopProvider`: Supabase Auth in Supabase mode, browser-stored demo accounts otherwise. Customers read their own history only through the `my_orders()` / `my_quotes()` functions; a customer account is never an admin (admins are the rows of `admin_users`).
 - The database schema lives in `db/schema.sql` (run by hand in the Supabase SQL editor, not a Lovable-managed migration). Public writes go only through the `place_order` / `submit_quote` functions; keep RLS so the anon key can never read orders or quotes. Never use the service_role key in the app.
 

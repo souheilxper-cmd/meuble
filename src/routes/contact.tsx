@@ -1,5 +1,5 @@
 import { useId, useRef, useState, type FormEvent } from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { Link, createFileRoute } from "@tanstack/react-router";
 import {
   ArrowRight,
   Check,
@@ -20,6 +20,7 @@ import { QUOTE_BUDGETS } from "@/data/orders";
 import { contactSchema, parseForm, type FieldErrors } from "@/lib/forms";
 import { telUrl, whatsappUrl } from "@/lib/contact";
 import { SHOP } from "@/lib/site";
+import { useAccount } from "@/store/account";
 import { useShop } from "@/store/shop";
 export const Route = createFileRoute("/contact")({
   head: () => ({
@@ -44,6 +45,8 @@ export const Route = createFileRoute("/contact")({
 
 function ContactPage() {
   const { submitQuote } = useShop();
+  const { account } = useAccount();
+  const profile = account?.profile;
   const prefix = useId();
   const formRef = useRef<HTMLFormElement>(null);
   const [reference, setReference] = useState<string | null>(null);
@@ -171,6 +174,15 @@ function ContactPage() {
                   Votre demande <strong className="text-foreground">{reference}</strong> est
                   enregistrée. Un membre de l'atelier vous contactera sous 24 h ouvrées.
                 </p>
+                {account && (
+                  <Link
+                    to="/compte"
+                    search={{ mode: undefined }}
+                    className="mt-4 text-[11px] font-bold text-primary hover:text-foreground"
+                  >
+                    Suivre ma demande dans Mon compte →
+                  </Link>
+                )}
                 <button
                   type="button"
                   onClick={() => setReference(null)}
@@ -188,6 +200,8 @@ function ContactPage() {
                   Faisons connaissance
                 </h2>
                 <form
+                  // Remonté quand le compte se charge, pour pré-remplir les coordonnées.
+                  key={account?.id ?? "visiteur"}
                   ref={formRef}
                   onSubmit={submit}
                   noValidate
@@ -196,6 +210,7 @@ function ContactPage() {
                   <Field prefix={prefix} name="name" label="Nom complet *" errors={errors}>
                     <Input
                       {...props("name")}
+                      defaultValue={profile?.name}
                       autoComplete="name"
                       placeholder="Votre nom"
                       className={inputClass}
@@ -209,6 +224,7 @@ function ContactPage() {
                   >
                     <Input
                       {...props("phone")}
+                      defaultValue={profile?.phone}
                       type="tel"
                       autoComplete="tel"
                       placeholder="+216 ..."
@@ -224,6 +240,7 @@ function ContactPage() {
                   >
                     <Input
                       {...props("email")}
+                      defaultValue={account?.email}
                       type="email"
                       autoComplete="email"
                       placeholder="vous@exemple.tn"
@@ -233,6 +250,7 @@ function ContactPage() {
                   <Field prefix={prefix} name="city" label="Ville" errors={errors}>
                     <Input
                       {...props("city")}
+                      defaultValue={profile?.city}
                       autoComplete="address-level2"
                       placeholder="Tunis"
                       className={inputClass}

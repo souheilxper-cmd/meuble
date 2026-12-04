@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "@tanstack/react-router";
 import {
   ArrowRight,
   Check,
@@ -17,6 +18,7 @@ import { QuoteRequestForm } from "@/components/storefront/quote-request-form";
 import { formatPrice, type Product } from "@/data/products";
 import { whatsappUrl } from "@/lib/contact";
 import { SHOP } from "@/lib/site";
+import { useAccount } from "@/store/account";
 import { useShop } from "@/store/shop";
 import { cn } from "@/lib/utils";
 
@@ -34,6 +36,7 @@ export function ProductDetails({
   onClose: () => void;
 }) {
   const { addToCart, favorites, toggleFavorite } = useShop();
+  const { account } = useAccount();
   const [mode, setMode] = useState<Mode>(defaultMode(product));
   const [view, setView] = useState<View>("details");
   const [reference, setReference] = useState<string | null>(null);
@@ -117,6 +120,16 @@ export function ProductDetails({
                     <Copy className="h-3 w-3" /> Copier
                   </button>
                 </div>
+                {account && (
+                  <Link
+                    to="/compte"
+                    search={{ mode: undefined }}
+                    onClick={onClose}
+                    className="mt-4 text-[11px] font-bold text-primary hover:text-foreground"
+                  >
+                    Suivre ce devis dans Mon compte →
+                  </Link>
+                )}
                 <div className="mt-7 flex flex-wrap justify-center gap-2">
                   {shopWhatsApp && (
                     <a

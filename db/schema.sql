@@ -10,7 +10,9 @@
 --     place_order() et submit_quote(), qui valident les données et
 --     calculent les prix côté base (impossible de modifier un prix) ;
 --   • seuls les comptes listés dans admin_users lisent et modifient
---     commandes, devis et produits.
+--     commandes, devis et produits ;
+--   • un client connecté (compte créé sur le site) retrouve uniquement
+--     SES commandes et SES devis via my_orders() et my_quotes().
 -- =====================================================================
 
 -- ---------------------------------------------------------------------
@@ -128,7 +130,13 @@ create table if not exists public.orders (
   updated_at       timestamptz not null default now()
 );
 
+-- Compte client qui a passé la commande (null = commande sans compte).
+-- « add column if not exists » met aussi à jour une base créée avant les comptes clients.
+alter table public.orders
+  add column if not exists user_id uuid references auth.users (id) on delete set null;
+
 create index if not exists orders_created_at_idx on public.orders (created_at desc);
+create index if not exists orders_user_id_idx on public.orders (user_id);
 create index if not exists orders_status_idx on public.orders (status);
 
 drop trigger if exists orders_set_updated_at on public.orders;
@@ -185,7 +193,11 @@ create table if not exists public.quote_requests (
   updated_at       timestamptz not null default now()
 );
 
+alter table public.quote_requests
+  add column if not exists user_id uuid references auth.users (id) on delete set null;
+
 create index if not exists quote_requests_created_at_idx on public.quote_requests (created_at desc);
+create index if not exists quote_requests_user_id_idx on public.quote_requests (user_id);
 create index if not exists quote_requests_status_idx on public.quote_requests (status);
 create index if not exists quote_requests_product_id_idx on public.quote_requests (product_id);
 
@@ -286,8 +298,9 @@ begin
     v_total := v_total + v_product.price * v_quantity;
   end loop;
 
-  insert into public.orders (customer_name, customer_phone, customer_email, customer_city, customer_address, items, total, notes)
-  values (v_name, v_phone, v_email, v_city, v_address, v_snapshot, v_total, public.clean_text(notes, 2000))
+  -- auth.uid() : compte du client connecté (null pour un visiteur sans compte).
+  insert into public.orders (user_id, customer_name, customer_phone, customer_email, customer_city, customer_address, items, total, notes)
+  values ((select auth.uid()), v_name, v_phone, v_email, v_city, v_address, v_snapshot, v_total, public.clean_text(notes, 2000))
   returning reference into v_reference;
 
   return v_reference;
@@ -347,11 +360,12 @@ begin
   end if;
 
   insert into public.quote_requests (
-    source, product_id, product_title, product_category,
+    user_id, source, product_id, product_title, product_category,
     width_cm, height_cm, depth_cm, material, budget, notes,
     customer_name, customer_phone, customer_city, customer_email
   )
   values (
+    (select auth.uid()),
     v_source,
     case when v_has_prod then v_product.id end,
     case when v_has_prod then v_product.title end,
@@ -371,6 +385,63 @@ end;
 $$;
 
 -- ---------------------------------------------------------------------
+-- Espace client : un compte connecté lit ses propres commandes et devis.
+-- Les tables restent fermées aux clients ; ces fonctions ne renvoient que
+-- les lignes du compte (auth.uid()) et jamais les notes internes de l'atelier.
+-- ---------------------------------------------------------------------
+create or replace function public.my_orders()
+returns table (
+  id uuid, reference text,
+  customer_name text, customer_phone text, customer_email text,
+  customer_city text, customer_address text,
+  items jsonb, total numeric, status text, notes text,
+  created_at timestamptz, updated_at timestamptz
+)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select o.id, o.reference,
+         o.customer_name, o.customer_phone, o.customer_email,
+         o.customer_city, o.customer_address,
+         o.items, o.total, o.status, o.notes,
+         o.created_at, o.updated_at
+  from public.orders o
+  where o.user_id = (select auth.uid())
+  order by o.created_at desc
+  limit 200;
+$$;
+
+create or replace function public.my_quotes()
+returns table (
+  id uuid, reference text, source text,
+  product_id text, product_title text, product_category text,
+  width_cm numeric, height_cm numeric, depth_cm numeric,
+  material text, budget text, notes text,
+  customer_name text, customer_phone text, customer_city text, customer_email text,
+  quoted_price numeric, status text,
+  created_at timestamptz, updated_at timestamptz
+)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select q.id, q.reference, q.source,
+         q.product_id, q.product_title, q.product_category,
+         q.width_cm, q.height_cm, q.depth_cm,
+         q.material, q.budget, q.notes,
+         q.customer_name, q.customer_phone, q.customer_city, q.customer_email,
+         q.quoted_price, q.status,
+         q.created_at, q.updated_at
+  from public.quote_requests q
+  where q.user_id = (select auth.uid())
+  order by q.created_at desc
+  limit 200;
+$$;
+
+-- ---------------------------------------------------------------------
 -- Droits d'accès (en plus des policies RLS ci-dessus)
 -- ---------------------------------------------------------------------
 revoke all on public.products, public.orders, public.quote_requests, public.admin_users from anon, authenticated;
@@ -382,17 +453,27 @@ grant select on public.admin_users to authenticated;
 revoke all on function public.place_order(jsonb, jsonb, text) from public;
 revoke all on function public.submit_quote(jsonb) from public;
 revoke all on function public.is_admin() from public;
+revoke all on function public.my_orders() from public, anon;
+revoke all on function public.my_quotes() from public, anon;
 grant execute on function public.place_order(jsonb, jsonb, text) to anon, authenticated;
 grant execute on function public.submit_quote(jsonb) to anon, authenticated;
 grant execute on function public.is_admin() to anon, authenticated;
+grant execute on function public.my_orders() to authenticated;
+grant execute on function public.my_quotes() to authenticated;
 
 -- =====================================================================
 -- Après ce script :
 --   1. exécutez db/seed.sql pour importer les 15 meubles de départ ;
 --   2. créez votre compte admin dans Authentication → Users → Add user
---      (cochez « Auto Confirm User »), puis exécutez :
+--      (cochez « Auto Confirm User »), puis exécutez la requête ci-dessous.
+--      Un compte client créé sur le site n'est jamais admin : seuls les
+--      comptes ajoutés à admin_users le sont.
 --
 --      insert into public.admin_users (user_id)
 --      select id from auth.users where email = 'VOTRE-EMAIL@exemple.com'
 --      on conflict do nothing;
+--
+--   3. comptes clients sans e-mail de confirmation : Authentication →
+--      Sign In / Providers → laissez « Allow new users to sign up » activé
+--      et désactivez « Confirm email » (fournisseur Email).
 -- =====================================================================

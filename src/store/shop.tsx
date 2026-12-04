@@ -20,7 +20,9 @@ import {
   type QuoteRequest,
 } from "@/data/orders";
 import * as api from "@/lib/api";
+import { localId, readStorage, writeStorage } from "@/lib/browser-storage";
 import { isSupabaseConfigured } from "@/lib/supabase";
+import { useAccount } from "@/store/account";
 
 /**
  * Couche d'état partagée par la boutique et l'administration.
@@ -31,6 +33,8 @@ import { isSupabaseConfigured } from "@/lib/supabase";
  *   des données de démonstration, comme avant la connexion de la base.
  *
  * Le panier et les favoris restent toujours dans le navigateur du visiteur.
+ * Une commande ou un devis envoyé par un client connecté est rattaché à son
+ * compte (voir AccountProvider) et apparaît dans son espace « Mon compte ».
  */
 
 export type DataMode = "supabase" | "local";
@@ -63,6 +67,8 @@ type ShopContextValue = {
   updateOrder: (orderId: string, patch: OrderPatch) => Promise<void>;
   updateQuote: (quoteId: string, patch: QuotePatch) => Promise<void>;
   resetDemo: () => void;
+  /** Commandes et devis du client connecté (sans les notes internes de l'atelier). */
+  loadMyHistory: () => Promise<{ orders: Order[]; quotes: QuoteRequest[] }>;
 };
 
 const ShopContext = createContext<ShopContextValue | null>(null);
@@ -72,23 +78,6 @@ const DEMO_DATA_KEY = "maison-nur-demo-v2";
 
 type Basket = { cart: CartLine[]; favorites: string[] };
 type DemoData = { products: Product[]; orders: Order[]; quotes: QuoteRequest[] };
-
-function readStorage<T>(key: string): Partial<T> | null {
-  try {
-    const raw = window.localStorage.getItem(key);
-    return raw ? (JSON.parse(raw) as Partial<T>) : null;
-  } catch {
-    return null;
-  }
-}
-
-function writeStorage(key: string, value: unknown) {
-  try {
-    window.localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    // Stockage plein ou désactivé : la boutique reste utilisable sans persistance.
-  }
-}
 
 /** Référence locale du type CMD-2026-01007 (mode démo uniquement). */
 function nextLocalReference(prefix: "CMD" | "DEV", existing: { reference: string }[]) {
@@ -100,11 +89,6 @@ function nextLocalReference(prefix: "CMD" | "DEV", existing: { reference: string
   return `${prefix}-${year}-${String(highest + 1).padStart(5, "0")}`;
 }
 
-const localId = () =>
-  typeof crypto !== "undefined" && "randomUUID" in crypto
-    ? crypto.randomUUID()
-    : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
-
 export function ShopProvider({
   children,
   initialProducts,
@@ -114,6 +98,7 @@ export function ShopProvider({
   initialProducts?: Product[] | null;
 }) {
   const mode: DataMode = isSupabaseConfigured ? "supabase" : "local";
+  const accountId = useAccount().account?.id ?? null;
   const serverCatalog = mode === "supabase" ? (initialProducts ?? null) : null;
 
   const [products, setProducts] = useState<Product[]>(
@@ -308,13 +293,14 @@ export function ShopProvider({
           notes: input.notes,
           adminNotes: null,
           createdAt: new Date().toISOString(),
+          accountId,
         };
         setOrders((current) => [order, ...current]);
       }
       setCart([]);
       return reference;
     },
-    [mode, products, validCart],
+    [mode, products, validCart, accountId],
   );
 
   const submitQuote = useCallback(
@@ -344,12 +330,30 @@ export function ShopProvider({
         status: "En attente",
         createdAt: now,
         updatedAt: now,
+        accountId,
       };
       setQuotes((current) => [quote, ...current]);
       return reference;
     },
-    [mode, products],
+    [mode, products, accountId],
   );
+
+  // --------------------------------------------------------- Espace client
+  const loadMyHistory = useCallback(async () => {
+    if (!accountId) return { orders: [], quotes: [] };
+    if (mode === "supabase") {
+      const [myOrders, myQuotes] = await Promise.all([api.fetchMyOrders(), api.fetchMyQuotes()]);
+      return { orders: myOrders, quotes: myQuotes };
+    }
+    return {
+      orders: ordersRef.current
+        .filter((order) => order.accountId === accountId)
+        .map((order) => ({ ...order, adminNotes: null })),
+      quotes: quotesRef.current
+        .filter((quote) => quote.accountId === accountId)
+        .map((quote) => ({ ...quote, adminNotes: null })),
+    };
+  }, [mode, accountId]);
 
   // ------------------------------------------------------- Administration
   const refreshAdminData = useCallback(async () => {
@@ -447,6 +451,7 @@ export function ShopProvider({
       updateOrder,
       updateQuote,
       resetDemo,
+      loadMyHistory,
     }),
     [
       mode,
@@ -473,6 +478,7 @@ export function ShopProvider({
       updateOrder,
       updateQuote,
       resetDemo,
+      loadMyHistory,
     ],
   );
 

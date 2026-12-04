@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Heart, LayoutDashboard, Menu, Search, ShoppingBag } from "lucide-react";
+import { Heart, LayoutDashboard, Menu, Search, ShoppingBag, UserRound } from "lucide-react";
 import { Logo } from "./logo";
 import { CartDrawer } from "./cart-drawer";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/sheet";
 import { Input } from "@/components/ui/input";
 import { formatPrice } from "@/data/products";
+import { useAccount } from "@/store/account";
 import { useShop } from "@/store/shop";
 
 const navigation = [
@@ -25,6 +26,10 @@ const navigation = [
 
 export function Header() {
   const { cartCount, favorites, products } = useShop();
+  const { account } = useAccount();
+  const accountInitial = (account?.profile.name.trim() || account?.email || "")
+    .charAt(0)
+    .toUpperCase();
   const navigate = useNavigate();
   const [cartOpen, setCartOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -88,6 +93,20 @@ export function Header() {
               className="hidden h-10 w-10 place-items-center rounded-full transition-colors hover:bg-card sm:grid"
             >
               <LayoutDashboard className="h-[17px] w-[17px]" />
+            </Link>
+            <Link
+              to="/compte"
+              search={{ mode: undefined }}
+              aria-label={account ? `Mon compte (${account.email})` : "Mon compte : se connecter"}
+              className="grid h-10 w-10 place-items-center rounded-full transition-colors hover:bg-card"
+            >
+              {account ? (
+                <span className="grid h-7 w-7 place-items-center rounded-full bg-primary text-[11px] font-extrabold text-primary-foreground">
+                  {accountInitial || <UserRound className="h-3.5 w-3.5" />}
+                </span>
+              ) : (
+                <UserRound className="h-[17px] w-[17px]" />
+              )}
             </Link>
             <button
               type="button"
@@ -235,6 +254,15 @@ export function Header() {
             ))}
           </nav>
           <div className="mt-8 grid grid-cols-2 gap-3">
+            <Link
+              to="/compte"
+              search={{ mode: undefined }}
+              onClick={() => setMenuOpen(false)}
+              className="pill-button col-span-2 bg-espresso text-xs text-espresso-foreground"
+            >
+              <UserRound className="h-4 w-4" />{" "}
+              {account ? "Mon compte" : "Se connecter / Créer un compte"}
+            </Link>
             <Link to="/admin" className="pill-button border border-border text-xs">
               <LayoutDashboard className="h-4 w-4" /> Admin
             </Link>

@@ -29,6 +29,8 @@ export type Order = {
   notes: string | null;
   adminNotes: string | null;
   createdAt: string;
+  /** Compte client qui a passé la commande (absent ou null = sans compte). */
+  accountId?: string | null;
 };
 
 export const QUOTE_STATUSES = [
@@ -62,6 +64,8 @@ export type QuoteRequest = {
   status: QuoteStatus;
   createdAt: string;
   updatedAt: string;
+  /** Compte client qui a envoyé la demande (absent ou null = sans compte). */
+  accountId?: string | null;
 };
 
 /** Données saisies par le client au moment de commander. */

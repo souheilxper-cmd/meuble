@@ -17,6 +17,10 @@ Supabase (Postgres, Auth, Row Level Security) · Vercel.
   phone/WhatsApp, city and optional email. Each request gets a reference like `DEV-2026-01004`.
 - **Checkout**: delivery details, then a reference like `CMD-2026-01049`. The database
   recalculates prices; anything the browser sends is ignored.
+- **Customer accounts `/compte`**: anyone can sign up with name, phone, city, email and password
+  (no confirmation email, see setup step 4). Signed-in customers get their details pre-filled and
+  follow their own orders and quotes, including the quote price, with a progress bar. Ordering
+  without an account still works.
 - **Admin `/admin`** (Supabase login, admins only):
   - overview built from real data
   - **Demandes de devis**: dimensions and notes, quote price, the 6 statuses, and
@@ -25,7 +29,8 @@ Supabase (Postgres, Auth, Row Level Security) · Vercel.
   - **Produits**: add, edit, delete, and the standard / sur-mesure switches
   - **Vitrine**: products featured on the home page
 - **Demo mode**: without Supabase variables the app runs on built-in demo data stored in the
-  browser. `/admin` is then open only in local development and stays closed in production.
+  browser, customer accounts included. `/admin` is then open only in local development and stays
+  closed in production.
 
 ## Run locally
 
@@ -52,22 +57,27 @@ Scripts: `npm run build`, `npm run typecheck`, `npm run lint`, `npm test`.
      select id from auth.users where email = 'your-email@example.com'
      on conflict do nothing;
      ```
-4. **Close public sign-ups.** Go to **Authentication → Sign In / Providers → Email** and turn off
-   _Allow new users to sign up_.
+4. **Let customers sign up without a confirmation email.** Go to
+   **Authentication → Sign In / Providers**: keep _Allow new users to sign up_ **on**, and under
+   **Email** turn **off** _Confirm email_. A customer account is never an admin: only accounts
+   listed in `admin_users` are. If you leave _Confirm email_ on, the site tells new customers to
+   check their inbox (Supabase's built-in mailer only sends a few emails per hour).
 5. **Copy the keys.** In **Project Settings → API**, copy the _Project URL_ and the
    **anon public** key into `.env.local`. Never use the `service_role` key: the app doesn't need
    it, and it bypasses every security rule.
 
 ### What the security rules allow
 
-| Who                       | Products | Orders / quotes                                                    |
-| ------------------------- | -------- | ------------------------------------------------------------------ |
-| Visitor (anon key)        | read     | create only through `place_order()` / `submit_quote()`; no reading |
-| Logged-in non-admin       | read     | nothing                                                            |
-| Admin (in `admin_users`)  | full     | read, update status, quote price, notes, delete                    |
+| Who                      | Products | Orders / quotes                                                    |
+| ------------------------ | -------- | ------------------------------------------------------------------ |
+| Visitor (anon key)       | read     | create only through `place_order()` / `submit_quote()`; no reading |
+| Customer (logged in)     | read     | their own orders and quotes through `my_orders()` / `my_quotes()`  |
+| Admin (in `admin_users`) | full     | read, update status, quote price, notes, delete                    |
 
 Both functions check every field, recalculate order prices from the `products` table, and accept
-at most 5 submissions per phone number per hour.
+at most 5 submissions per phone number per hour. When the visitor is signed in, they also link
+the order or quote to the account (`user_id`). `my_orders()` and `my_quotes()` return only the
+caller's rows and never the internal admin notes.
 
 ## Deploy to Vercel
 
@@ -96,8 +106,10 @@ db/schema.sql, db/seed.sql     Supabase tables, RLS policies, functions, starter
 src/lib/supabase.ts            Supabase client (null → demo mode)
 src/lib/api.ts                 Supabase queries + row ↔ model mapping
 src/store/shop.tsx             ShopProvider: shared state for storefront and admin
+src/store/account.tsx          AccountProvider: customer sign-up, sign-in and profile
+src/routes/compte.tsx          /compte: customer area (orders, quotes, profile)
 src/lib/admin-auth.ts          /admin access (Supabase Auth + admin_users)
-src/lib/forms.ts               zod validation for the quote, checkout and contact forms
+src/lib/forms.ts               zod validation for the quote, checkout, contact and account forms
 src/lib/contact.ts             phone normalisation, WhatsApp links and messages
 src/components/storefront/     product modal, quote form, cart, cards
 src/components/admin/          dashboard sections (devis, commandes, produits…)

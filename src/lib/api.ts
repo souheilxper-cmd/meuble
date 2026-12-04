@@ -58,6 +58,7 @@ export type OrderRow = {
   notes: string | null;
   admin_notes: string | null;
   created_at: string;
+  user_id?: string | null;
 };
 
 export type QuoteRow = {
@@ -82,6 +83,7 @@ export type QuoteRow = {
   status: string;
   created_at: string;
   updated_at: string;
+  user_id?: string | null;
 };
 
 const pick = <T extends string>(allowed: readonly T[], value: string, fallback: T): T =>
@@ -150,6 +152,7 @@ export function orderFromRow(row: OrderRow): Order {
     notes: row.notes,
     adminNotes: row.admin_notes,
     createdAt: row.created_at,
+    accountId: row.user_id ?? null,
   };
 }
 
@@ -179,6 +182,7 @@ export function quoteFromRow(row: QuoteRow): QuoteRequest {
     status: pick<QuoteStatus>(QUOTE_STATUSES, row.status, "En attente"),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
+    accountId: row.user_id ?? null,
   };
 }
 
@@ -335,4 +339,20 @@ export async function updateQuote(id: string, patch: QuotePatch): Promise<QuoteR
     client().from("quote_requests").update(changes).eq("id", id).select().single(),
   );
   return quoteFromRow(row);
+}
+
+// ---------------------------------------------------------------------------
+// Espace client (compte connecté) : uniquement ses propres commandes et devis
+// ---------------------------------------------------------------------------
+
+/** Commandes du client connecté (fonction my_orders, sans les notes internes). */
+export async function fetchMyOrders(): Promise<Order[]> {
+  const rows = await run<Omit<OrderRow, "admin_notes">[]>(client().rpc("my_orders"));
+  return rows.map((row) => orderFromRow({ ...row, admin_notes: null }));
+}
+
+/** Demandes de devis du client connecté (fonction my_quotes, sans les notes internes). */
+export async function fetchMyQuotes(): Promise<QuoteRequest[]> {
+  const rows = await run<Omit<QuoteRow, "admin_notes">[]>(client().rpc("my_quotes"));
+  return rows.map((row) => quoteFromRow({ ...row, admin_notes: null }));
 }
