@@ -6,8 +6,8 @@ import { ProductCard, type ProductView } from "@/components/storefront/product-c
 import { ProductDetails } from "@/components/storefront/product-details";
 import { Slider } from "@/components/ui/slider";
 import {
-  ALL_MATERIALS,
   CATEGORIES,
+  shopCategories,
   formatPrice,
   type Category,
   type Product,
@@ -62,6 +62,13 @@ function CatalogPage() {
     [products, category, q, maxPrice, material, sort],
   );
 
+  // Filtres tirés du catalogue réel : ses matières, et le budget seulement si des pièces ont un prix.
+  const materials = useMemo(
+    () => [...new Set(products.flatMap((product) => product.materials))].sort(),
+    [products],
+  );
+  const hasPrices = products.some((product) => product.price > 0);
+
   const setCategory = (next?: Category) =>
     navigate({ search: (previous) => ({ ...previous, category: next }) });
   const reset = () => {
@@ -106,7 +113,7 @@ function CatalogPage() {
           >
             Tous <span className="opacity-50">{products.length}</span>
           </button>
-          {CATEGORIES.map((item) => (
+          {shopCategories(products).map((item) => (
             <button
               key={item}
               type="button"
@@ -139,7 +146,7 @@ function CatalogPage() {
             />
           </button>
           <div className={cn("mt-6 space-y-7", !filtersOpen && "hidden lg:block")}>
-            <div>
+            <div className={cn(!hasPrices && "hidden")}>
               <div className="flex items-center justify-between">
                 <label htmlFor="price" className="text-[10px] font-bold uppercase tracking-widest">
                   Budget maximum
@@ -173,7 +180,7 @@ function CatalogPage() {
                 className="admin-field mt-3 cursor-pointer"
               >
                 <option>Tous</option>
-                {ALL_MATERIALS.map((item) => (
+                {materials.map((item) => (
                   <option key={item}>{item}</option>
                 ))}
               </select>
@@ -218,8 +225,8 @@ function CatalogPage() {
               className="admin-field w-auto min-w-[150px] cursor-pointer"
             >
               <option value="selection">Notre sélection</option>
-              <option value="price-asc">Prix croissant</option>
-              <option value="price-desc">Prix décroissant</option>
+              {hasPrices && <option value="price-asc">Prix croissant</option>}
+              {hasPrices && <option value="price-desc">Prix décroissant</option>}
               <option value="name">Nom A–Z</option>
             </select>
           </div>

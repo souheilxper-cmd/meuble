@@ -13,7 +13,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { CATEGORIES, CATEGORY_DETAILS, formatPrice } from "@/data/products";
+import { CATEGORIES, CATEGORY_DETAILS, priceLabel } from "@/data/products";
 import {
   DEFAULT_HERO_IMAGE,
   SELECTION_COUNTS,
@@ -288,11 +288,7 @@ export function AdminHomeSettings() {
                     {draft.spotlightLabel.trim() || "Nouvelle collection"}
                   </p>
                   <p className="mt-0.5 truncate text-[11px] font-extrabold">{spotlight.title}</p>
-                  <p className="mt-0.5 text-[9px] font-bold">
-                    {spotlight.allowStandard
-                      ? formatPrice(spotlight.price)
-                      : `Sur devis · dès ${formatPrice(spotlight.price)}`}
-                  </p>
+                  <p className="mt-0.5 text-[9px] font-bold">{priceLabel(spotlight)}</p>
                 </div>
                 <span className="grid h-8 w-8 place-items-center rounded-full bg-espresso text-espresso-foreground">
                   <ArrowUpRight className="h-3.5 w-3.5" />

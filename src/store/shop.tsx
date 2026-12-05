@@ -23,6 +23,7 @@ import {
 import { DEFAULT_HOME_SETTINGS, homeSettingsFrom, type HomeSettings } from "@/data/site-settings";
 import * as api from "@/lib/api";
 import { localId, readStorage, writeStorage } from "@/lib/browser-storage";
+import { isSitePhoto, prepareProductImage } from "@/lib/images";
 import { isSupabaseConfigured } from "@/lib/supabase";
 import { useAccount } from "@/store/account";
 
@@ -70,6 +71,13 @@ type ShopContextValue = {
   saveProduct: (product: Product, isNew: boolean) => Promise<void>;
   deleteProduct: (productId: string) => Promise<void>;
   importStarterCatalog: () => Promise<void>;
+  /** Envoie une photo dans Supabase Storage et renvoie son lien public (Supabase uniquement). */
+  uploadProductImage: (file: Blob, name: string) => Promise<string>;
+  /**
+   * Copie dans Supabase Storage les photos encore servies par le site (/produits/…)
+   * et met les produits à jour. Renvoie le nombre de photos envoyées.
+   */
+  transferSitePhotos: (onProgress?: (done: number, total: number) => void) => Promise<number>;
   placeOrder: (input: CheckoutInput) => Promise<string>;
   submitQuote: (input: QuoteInput) => Promise<string>;
   /** silent : actualisation de fond, sans indicateur de chargement ni message d'erreur. */
@@ -346,6 +354,35 @@ export function ShopProvider({
     setCatalogStatus("ready");
   }, [mode]);
 
+  const uploadProductImage = useCallback(
+    async (file: Blob, name: string) => {
+      if (mode !== "supabase") {
+        throw new Error(
+          "L'envoi de photos fonctionne avec Supabase. En mode démo, collez le lien d'une image.",
+        );
+      }
+      return api.uploadProductImage(await prepareProductImage(file), name);
+    },
+    [mode],
+  );
+
+  const transferSitePhotos = useCallback(
+    async (onProgress?: (done: number, total: number) => void) => {
+      const pending = productsRef.current.filter((product) => isSitePhoto(product.image));
+      let done = 0;
+      for (const product of pending) {
+        const response = await fetch(product.image);
+        if (!response.ok) throw new Error(`Photo introuvable sur le site : ${product.image}`);
+        const image = await uploadProductImage(await response.blob(), product.id);
+        await saveProduct({ ...product, image }, false);
+        done += 1;
+        onProgress?.(done, pending.length);
+      }
+      return done;
+    },
+    [saveProduct, uploadProductImage],
+  );
+
   // ------------------------------------------------- Commandes et devis
   const placeOrder = useCallback(
     async (input: CheckoutInput) => {
@@ -562,6 +599,8 @@ export function ShopProvider({
       saveProduct,
       deleteProduct,
       importStarterCatalog,
+      uploadProductImage,
+      transferSitePhotos,
       placeOrder,
       submitQuote,
       refreshAdminData,
@@ -593,6 +632,8 @@ export function ShopProvider({
       saveProduct,
       deleteProduct,
       importStarterCatalog,
+      uploadProductImage,
+      transferSitePhotos,
       placeOrder,
       submitQuote,
       refreshAdminData,

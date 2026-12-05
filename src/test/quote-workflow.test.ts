@@ -141,10 +141,23 @@ describe("Liens WhatsApp", () => {
 
 describe("Conversion des lignes Supabase", () => {
   it("fait l'aller-retour produit ↔ ligne SQL sans perte", () => {
-    const product = INITIAL_PRODUCTS[0]!;
-    const row = productToRow(product);
-    expect(row).toMatchObject({ image_url: product.image, allow_standard: true });
-    expect(productFromRow(row)).toEqual(product);
+    // Une réalisation sur devis (photo du site) et un produit en vente standard ajouté par l'admin.
+    const standard = {
+      ...INITIAL_PRODUCTS[0]!,
+      id: "table-basse",
+      price: 1200,
+      badge: "Nouveau",
+      allowStandard: true,
+    };
+    for (const product of [INITIAL_PRODUCTS[0]!, standard]) {
+      const row = productToRow(product);
+      expect(row).toMatchObject({
+        image_url: product.image,
+        allow_standard: product.allowStandard,
+        price: product.price,
+      });
+      expect(productFromRow(row)).toEqual(product);
+    }
   });
 
   it("convertit les montants numeric renvoyés en texte", () => {

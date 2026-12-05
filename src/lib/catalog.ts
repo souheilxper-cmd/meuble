@@ -21,11 +21,13 @@ export function filterCatalog(products: Product[], filters: CatalogFilters) {
       (filters.material === "Tous" || product.materials.includes(filters.material)),
   );
 
+  // Tri par prix : les pièces sur devis sans prix de départ (0 DT) passent après celles qui ont un prix.
+  const unpriced = (product: Product) => Number(product.price <= 0);
   return [...result].sort((a, b) =>
     filters.sort === "price-asc"
-      ? a.price - b.price
+      ? unpriced(a) - unpriced(b) || a.price - b.price
       : filters.sort === "price-desc"
-        ? b.price - a.price
+        ? unpriced(a) - unpriced(b) || b.price - a.price
         : filters.sort === "name"
           ? a.title.localeCompare(b.title)
           : Number(b.featured) - Number(a.featured),

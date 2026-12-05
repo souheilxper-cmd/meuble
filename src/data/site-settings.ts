@@ -28,7 +28,7 @@ export const DEFAULT_HOME_SETTINGS: HomeSettings = {
   heroImage: DEFAULT_HERO_IMAGE,
   spotlightEnabled: true,
   spotlightLabel: "Nouvelle collection",
-  spotlightProductId: "tv-onde",
+  spotlightProductId: "mur-tv-marbre-led",
   selectionCount: 4,
 };
 

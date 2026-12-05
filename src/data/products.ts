@@ -23,18 +23,20 @@ export type Product = {
 };
 
 const img = (id: string) => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=1400&q=88`;
+/** Photos des réalisations de l'atelier, servies depuis public/produits. */
+const photo = (name: string) => `/produits/${name}.webp`;
 
 export const CATEGORY_DETAILS: Record<
   Category,
   { image: string; subtitle: string; number: string }
 > = {
   Cuisine: {
-    image: img("photo-1556912172-45b7abe8b7e1"),
+    image: photo("cuisine-01"),
     subtitle: "Cuisines & rangements",
     number: "01",
   },
   "Porte d'entrée": {
-    image: img("photo-1538766017398-415434a31a5b"),
+    image: photo("porte-entree-01"),
     subtitle: "Bois massif & sécurité",
     number: "02",
   },
@@ -44,244 +46,210 @@ export const CATEGORY_DETAILS: Record<
     number: "03",
   },
   Dressing: {
-    image: img("photo-1595428774223-ef52624120d2"),
+    image: photo("dressing-01"),
     subtitle: "Vestiaires sur mesure",
     number: "04",
   },
   "Table TV": {
-    image: img("photo-1594026112284-02bb6f3352fe"),
+    image: photo("table-tv-01"),
     subtitle: "Meubles TV & consoles",
     number: "05",
   },
 };
 
-type SeedProduct = Omit<Product, "allowStandard" | "allowCustom">;
+type SeedProduct = Omit<Product, "allowStandard" | "allowCustom"> &
+  Partial<Pick<Product, "allowStandard">>;
 
-const SEED_PRODUCTS: SeedProduct[] = [
-  {
-    id: "cuisine-neroli",
-    title: "Cuisine Néroli",
+/** Réalisation de l'atelier (photo réelle) : fabriquée sur mesure, prix sur devis. */
+const realisation = ({
+  photo: name,
+  ...product
+}: Pick<Product, "id" | "title" | "category" | "materials" | "description" | "featured"> & {
+  photo: string;
+}): SeedProduct => ({
+  ...product,
+  image: photo(name),
+  price: 0,
+  dimensions: "Sur mesure",
+  stock: "Sur commande",
+  allowStandard: false,
+});
+
+/** Les réalisations réelles de l'atelier, une photo par produit. */
+const REALISATIONS: SeedProduct[] = [
+  realisation({
+    id: "cuisine-noir-bois",
+    title: "Cuisine Noir & Bois",
     category: "Cuisine",
-    price: 12800,
-    dimensions: "L 320 × P 65 × H 240 cm",
-    materials: ["MDF laqué", "Chêne", "Quartz"],
-    image: img("photo-1556912172-45b7abe8b7e1"),
+    photo: "cuisine-01",
+    materials: ["MDF laqué", "Effet bois"],
     description:
-      "Une cuisine linéaire aux façades mates, réchauffée par des niches en chêne naturel et un plan de travail en quartz.",
-    stock: "Sur commande",
+      "Cuisine en L avec îlot : colonnes noires brillantes, façades effet bois et éclairage LED intégré. Conçue et posée sur mesure par notre atelier.",
     featured: true,
-    badge: "Signature",
-  },
-  {
-    id: "cuisine-terra",
-    title: "Cuisine Terra",
+  }),
+  realisation({
+    id: "cuisine-colonnes",
+    title: "Cuisine Colonnes",
     category: "Cuisine",
-    price: 16400,
-    dimensions: "L 380 × P 70 × H 250 cm",
-    materials: ["Bois massif", "MDF laqué", "Céramique"],
-    image: img("photo-1600489000022-c2086d79f9d4"),
+    photo: "cuisine-02",
+    materials: ["MDF laqué", "Effet bois"],
     description:
-      "Un îlot généreux et des lignes architecturales pour une cuisine pensée comme une véritable pièce à vivre.",
-    stock: "Sur commande",
-    featured: false,
-    badge: "Nouveau",
-  },
-  {
-    id: "cuisine-ligne",
-    title: "Cuisine Ligne 04",
-    category: "Cuisine",
-    price: 8900,
-    dimensions: "L 280 × P 60 × H 220 cm",
-    materials: ["MDF laqué", "Noyer", "Compact"],
-    image: img("photo-1600566752229-250ed79470f8"),
-    description:
-      "Des façades sans poignées, un éclairage intégré et des rangements optimisés pour les espaces urbains.",
-    stock: "En stock",
+      "Colonnes four et réfrigérateur encastrées, niche effet bois éclairée par LED et plan de travail sombre. Chaque cuisine est dessinée selon votre pièce.",
     featured: true,
-  },
-  {
-    id: "porte-atlas",
-    title: "Porte Atlas",
+  }),
+  realisation({
+    id: "porte-double-prestige",
+    title: "Double porte Prestige",
     category: "Porte d'entrée",
-    price: 3900,
-    dimensions: "L 110 × H 240 cm",
-    materials: ["Bois massif", "Acier", "Verre"],
-    image: img("photo-1538766017398-415434a31a5b"),
+    photo: "porte-entree-01",
+    materials: ["Bois massif"],
     description:
-      "Une porte d'entrée monolithique en bois massif, sécurisée par une serrure multipoints et des inserts métalliques.",
-    stock: "Sur commande",
+      "Double porte d'entrée en bois verni, à l'encadrement large et profond. Fabriquée aux dimensions de votre ouverture et posée par notre équipe.",
     featured: true,
-    badge: "Sur mesure",
-  },
-  {
-    id: "porte-sienna",
-    title: "Porte Sienna",
+  }),
+  realisation({
+    id: "porte-double-lames",
+    title: "Double porte à lames",
     category: "Porte d'entrée",
-    price: 4650,
-    dimensions: "L 120 × H 260 cm",
-    materials: ["Noyer", "Aluminium", "Verre"],
-    image: img("photo-1558997519-83ea9252edf8"),
+    photo: "porte-entree-02",
+    materials: ["Bois massif"],
     description:
-      "Le noyer vertical rencontre un vitrage sablé pour une entrée lumineuse, confidentielle et parfaitement isolée.",
-    stock: "Sur commande",
+      "Double porte asymétrique à lames horizontales, longue poignée dorée et large habillage en bois : un modèle sobre et chaleureux.",
     featured: false,
-  },
-  {
-    id: "porte-origine",
-    title: "Porte Origine",
+  }),
+  realisation({
+    id: "porte-filets",
+    title: "Porte Filets",
     category: "Porte d'entrée",
-    price: 2950,
-    dimensions: "L 100 × H 215 cm",
-    materials: ["Chêne", "Acier"],
-    image: img("photo-1605146769289-440113cc3d00"),
+    photo: "porte-entree-03",
+    materials: ["Bois massif"],
     description:
-      "Un design essentiel aux veines apparentes, avec finition huilée et quincaillerie noire minimaliste.",
-    stock: "En stock",
+      "Porte pleine en bois verni, rehaussée de fins filets clairs et d'un chambranle mouluré.",
     featured: false,
-  },
-  {
-    id: "chambre-alba",
-    title: "Chambre Alba",
-    category: "Chambre",
-    price: 5200,
-    dimensions: "Lit 180 × 200 cm · 2 chevets",
-    materials: ["Chêne", "Lin", "MDF laqué"],
-    image: img("photo-1505693416388-ac5ce068fe85"),
+  }),
+  realisation({
+    id: "porte-arc",
+    title: "Porte sculptée Arc",
+    category: "Porte d'entrée",
+    photo: "porte-entree-04",
+    materials: ["Bois massif"],
+    description: "Porte à panneaux moulurés et décor sculpté en arcs, finition bois verni.",
+    featured: false,
+  }),
+  realisation({
+    id: "porte-double-arc",
+    title: "Double porte Arc",
+    category: "Porte d'entrée",
+    photo: "porte-entree-05",
+    materials: ["Bois massif"],
     description:
-      "Une tête de lit enveloppante en chêne et lin, accompagnée de deux chevets suspendus aux tiroirs silencieux.",
-    stock: "En stock",
+      "Le décor sculpté en arcs en version deux vantaux, pour les entrées larges. Panneaux moulurés et finition vernie.",
     featured: true,
-    badge: "Best-seller",
-  },
-  {
-    id: "chambre-noa",
-    title: "Lit Noa",
-    category: "Chambre",
-    price: 3490,
-    dimensions: "L 190 × P 220 × H 110 cm",
-    materials: ["Noyer", "Bouclé", "MDF laqué"],
-    image: img("photo-1616594039964-ae9021a400a0"),
+  }),
+  realisation({
+    id: "porte-double-voile",
+    title: "Double porte Voile",
+    category: "Porte d'entrée",
+    photo: "porte-entree-06",
+    materials: ["Bois massif"],
     description:
-      "Des angles adoucis et une tête de lit textile pour créer une chambre calme, tactile et intemporelle.",
-    stock: "Sur commande",
-    featured: false,
-  },
-  {
-    id: "chambre-silo",
-    title: "Chevets Silo",
-    category: "Chambre",
-    price: 1180,
-    dimensions: "L 50 × P 40 × H 48 cm · la paire",
-    materials: ["Bois massif", "Chêne"],
-    image: img("photo-1532372320572-cda25653a26d"),
+      "Double porte au motif de voiles, jeu de bois clair et foncé et poignée inox cintrée.",
+    featured: true,
+  }),
+  realisation({
+    id: "porte-rainuree",
+    title: "Porte rainurée",
+    category: "Porte d'entrée",
+    photo: "porte-entree-07",
+    materials: ["Bois"],
     description:
-      "Deux chevets sculptés dans la masse, avec tiroir invisible et finition naturelle mate.",
-    stock: "En stock",
+      "Porte pleine teinte foncée à rainures horizontales, photographiée dans notre atelier avant la pose.",
     featured: false,
-  },
-  {
-    id: "dressing-serein",
-    title: "Dressing Serein",
+  }),
+  realisation({
+    id: "porte-coulissante",
+    title: "Porte coulissante",
+    category: "Porte d'entrée",
+    photo: "porte-entree-08",
+    materials: ["Bois"],
+    description:
+      "Porte coulissante en applique avec coffre de rail en bois et décor courbe : la solution quand la place manque pour un battant.",
+    featured: false,
+  }),
+  realisation({
+    id: "encadrement-passage",
+    title: "Encadrement de passage",
+    category: "Porte d'entrée",
+    photo: "porte-entree-09",
+    materials: ["Bois"],
+    description:
+      "Habillage bois pour une grande ouverture entre deux pièces : chambranle large et finition vernie, réalisé à vos mesures.",
+    featured: false,
+  }),
+  realisation({
+    id: "armoire-six-portes",
+    title: "Armoire 6 portes",
     category: "Dressing",
-    price: 7400,
-    dimensions: "L 360 × P 60 × H 270 cm",
-    materials: ["MDF laqué", "Chêne", "Verre"],
-    image: img("photo-1595428774223-ef52624120d2"),
+    photo: "dressing-01",
+    materials: ["Effet bois"],
     description:
-      "Un vestiaire ouvert rythmé par le chêne, avec penderies, tiroirs et éclairage LED à intensité variable.",
-    stock: "Sur commande",
+      "Armoire du sol au plafond : six portes battantes effet bois et poignées verticales noires. Intérieur (penderies, étagères, tiroirs) aménagé selon vos besoins.",
     featured: true,
-    badge: "Sur mesure",
-  },
-  {
-    id: "dressing-arc",
-    title: "Dressing Arc",
-    category: "Dressing",
-    price: 9800,
-    dimensions: "L 420 × P 65 × H 280 cm",
-    materials: ["Noyer", "Aluminium", "Verre"],
-    image: img("photo-1558997519-83ea9252edf8"),
-    description:
-      "Des portes vitrées profilées et des modules intérieurs ajustables pour exposer et protéger votre garde-robe.",
-    stock: "Sur commande",
-    featured: false,
-  },
-  {
-    id: "dressing-module",
-    title: "Dressing Module 02",
-    category: "Dressing",
-    price: 4650,
-    dimensions: "L 240 × P 58 × H 240 cm",
-    materials: ["MDF laqué", "Mélaminé"],
-    image: img("photo-1595428774223-ef52624120d2"),
-    description:
-      "Une composition compacte et évolutive qui exploite chaque centimètre sans alourdir la chambre.",
-    stock: "En stock",
-    featured: false,
-  },
-  {
-    id: "tv-onde",
-    title: "Meuble TV Onde",
+  }),
+  realisation({
+    id: "mur-tv-marbre-led",
+    title: "Mur TV Marbre LED",
     category: "Table TV",
-    price: 2390,
-    dimensions: "L 240 × P 45 × H 52 cm",
-    materials: ["Noyer", "MDF laqué"],
-    image: img("photo-1594026112284-02bb6f3352fe"),
+    photo: "table-tv-01",
+    materials: ["MDF laqué", "Effet marbre"],
     description:
-      "Un meuble bas en noyer, animé par des façades rainurées et un passage de câbles totalement dissimulé.",
-    stock: "En stock",
+      "Panneau TV effet marbre gris rétroéclairé par LED, meuble bas suspendu et vitrine verticale éclairée.",
     featured: true,
-    badge: "Nouveau",
-  },
-  {
-    id: "tv-strate",
-    title: "Console Strate",
+  }),
+  realisation({
+    id: "mur-tv-bois-marbre",
+    title: "Mur TV Bois & Marbre",
     category: "Table TV",
-    price: 1790,
-    dimensions: "L 200 x P 42 x H 55 cm",
-    materials: ["Chêne", "Acier"],
-    image: img("photo-1598928506311-c55ded91a20c"),
+    photo: "table-tv-02",
+    materials: ["Effet bois", "Effet marbre"],
     description:
-      "Un volume flottant aux lignes pures, avec trois rangements et une finition chêne brossé.",
-    stock: "En stock",
-    featured: false,
-  },
-  {
-    id: "tv-mono",
-    title: "Meuble TV Mono",
-    category: "Table TV",
-    price: 3150,
-    dimensions: "L 300 × P 48 × H 58 cm",
-    materials: ["MDF laqué", "Pierre", "Noyer"],
-    image: img("photo-1586023492125-27b2c045efd7"),
-    description:
-      "Une console spectaculaire habillée de pierre et de noyer, dessinée pour les grands espaces de réception.",
-    stock: "Sur commande",
+      "Mur habillé effet bois à tasseaux, cadre TV effet marbre blanc et console basse suspendue.",
     featured: true,
-  },
+  }),
 ];
 
-/** Catalogue de départ : utilisé hors connexion Supabase et pour db/seed.sql. */
-export const INITIAL_PRODUCTS: Product[] = SEED_PRODUCTS.map((product) => ({
+/**
+ * Catalogue de départ : les réalisations de l'atelier, dans l'ordre des catégories.
+ * Utilisé hors connexion Supabase et pour db/seed.sql.
+ */
+export const INITIAL_PRODUCTS: Product[] = CATEGORIES.flatMap((category) =>
+  REALISATIONS.filter((product) => product.category === category),
+).map((product) => ({
   ...product,
-  allowStandard: true,
+  allowStandard: product.allowStandard ?? true,
   allowCustom: true,
 }));
 
-export const ALL_MATERIALS = [
-  "Bois massif",
-  "MDF laqué",
-  "Chêne",
-  "Noyer",
-  "Quartz",
-  "Verre",
-  "Acier",
-  "Aluminium",
-  "Pierre",
-];
+/** Catégories montrées dans la boutique : celles qui ont des produits (toutes tant que le catalogue charge). */
+export const shopCategories = (products: Pick<Product, "category">[]): Category[] => {
+  const used = CATEGORIES.filter((category) =>
+    products.some((product) => product.category === category),
+  );
+  return used.length ? used : [...CATEGORIES];
+};
 
 export const formatPrice = (price: number) =>
   `${new Intl.NumberFormat("fr-TN", { maximumFractionDigits: 0 }).format(price)} DT`;
+
+/** Prix de départ indicatif d'un produit sur devis (« dès … »), ou null quand il n'y en a pas. */
+export const startingPrice = (product: Pick<Product, "price">) =>
+  product.price > 0 ? `dès ${formatPrice(product.price)}` : null;
+
+/** Prix affiché : prix fixe en vente standard, sinon « Sur devis » (avec le prix de départ s'il existe). */
+export const priceLabel = (product: Pick<Product, "price" | "allowStandard">) =>
+  product.allowStandard
+    ? formatPrice(product.price)
+    : ["Sur devis", startingPrice(product)].filter(Boolean).join(" · ");
 
 export const findProduct = (id: string, products: Product[]) =>
   products.find((product) => product.id === id);

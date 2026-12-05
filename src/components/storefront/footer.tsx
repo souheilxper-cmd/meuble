@@ -3,14 +3,16 @@ import { Link } from "@tanstack/react-router";
 import { Logo } from "./logo";
 import { FacebookIcon, InstagramIcon } from "@/components/icons/social-icons";
 import { WhatsAppIcon } from "@/components/icons/whatsapp-icon";
-import { CATEGORIES } from "@/data/products";
+import { shopCategories } from "@/data/products";
 import { telUrl, whatsappUrl } from "@/lib/contact";
 import { SHOP } from "@/lib/site";
+import { useShop } from "@/store/shop";
 
 const heading = "text-[10px] font-bold uppercase tracking-[0.2em] text-espresso-foreground/45";
 const link = "text-xs font-semibold text-espresso-foreground/80 transition-colors hover:text-sand";
 
 export function Footer() {
+  const { products } = useShop();
   const whatsapp = SHOP.whatsapp
     ? whatsappUrl(SHOP.whatsapp, `Bonjour ${SHOP.name}, j'aimerais avoir des informations.`)
     : null;
@@ -89,7 +91,7 @@ export function Footer() {
                 Tout le catalogue
               </Link>
             </li>
-            {CATEGORIES.map((category) => (
+            {shopCategories(products).map((category) => (
               <li key={category}>
                 <Link to="/catalogue" search={{ category, q: undefined }} className={link}>
                   {category}

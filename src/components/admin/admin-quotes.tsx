@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { ContactActions, SearchField, StatusFilter, countBy } from "@/components/admin/admin-ui";
 import { StatusBadge } from "@/components/admin/status-badge";
-import { formatPrice } from "@/data/products";
+import { formatPrice, startingPrice } from "@/data/products";
 import { QUOTE_STATUSES, type QuoteRequest, type QuoteStatus } from "@/data/orders";
 import { formatCustomDimensions, quoteWhatsAppMessage } from "@/lib/contact";
 import { formatDate, formatDateTime } from "@/lib/format";
@@ -239,7 +239,7 @@ function QuoteDetail({ quote }: { quote: QuoteRequest }) {
             <p className="truncate text-sm font-extrabold">{projectLabel(quote)}</p>
             {product && (
               <p className="mt-0.5 text-[10px] text-muted-foreground">
-                Standard : {product.dimensions} · dès {formatPrice(product.price)}
+                Fiche : {[product.dimensions, startingPrice(product)].filter(Boolean).join(" · ")}
               </p>
             )}
           </div>

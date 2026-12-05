@@ -1,6 +1,6 @@
 import { ArrowUpRight, Heart, PencilRuler, ShoppingBag } from "lucide-react";
 import { WhatsAppSquareLink } from "@/components/icons/whatsapp-icon";
-import { formatPrice, type Product } from "@/data/products";
+import { formatPrice, startingPrice, type Product } from "@/data/products";
 import { shopWhatsAppForProduct } from "@/lib/contact";
 import { useShop } from "@/store/shop";
 import { cn } from "@/lib/utils";
@@ -85,9 +85,11 @@ export function ProductCard({
             ) : (
               <>
                 Sur devis
-                <span className="block text-[9px] font-semibold text-muted-foreground">
-                  dès {formatPrice(product.price)}
-                </span>
+                {startingPrice(product) && (
+                  <span className="block text-[9px] font-semibold text-muted-foreground">
+                    {startingPrice(product)}
+                  </span>
+                )}
               </>
             )}
           </p>

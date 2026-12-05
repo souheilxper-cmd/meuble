@@ -17,7 +17,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { WhatsAppSquareLink } from "@/components/icons/whatsapp-icon";
 import type { ProductView } from "@/components/storefront/product-card";
 import { QuoteRequestForm } from "@/components/storefront/quote-request-form";
-import { formatPrice, type Product } from "@/data/products";
+import { formatPrice, startingPrice, type Product } from "@/data/products";
 import { shopWhatsAppForProduct, whatsappUrl } from "@/lib/contact";
 import { SHOP } from "@/lib/site";
 import { useAccount } from "@/store/account";
@@ -326,13 +326,13 @@ export function ProductDetails({
                         </p>
                         <p className="mt-1 text-2xl font-extrabold">Prix sur devis</p>
                       </div>
-                      <span className="text-right text-[10px] text-muted-foreground">
-                        À titre indicatif
-                        <br />
-                        <strong className="text-foreground">
-                          dès {formatPrice(product.price)}
-                        </strong>
-                      </span>
+                      {startingPrice(product) && (
+                        <span className="text-right text-[10px] text-muted-foreground">
+                          À titre indicatif
+                          <br />
+                          <strong className="text-foreground">{startingPrice(product)}</strong>
+                        </span>
+                      )}
                     </div>
                     <ol className="mt-6 space-y-4">
                       {[

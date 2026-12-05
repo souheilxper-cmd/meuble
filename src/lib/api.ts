@@ -23,6 +23,13 @@ import {
   type QuoteStatus,
 } from "@/data/orders";
 import { homeSettingsFrom, type HomeSettings } from "@/data/site-settings";
+import {
+  PRODUCT_IMAGE_MAX_BYTES,
+  PRODUCT_IMAGE_TYPES,
+  PRODUCT_IMAGES_BUCKET,
+  productImagePath,
+  storageErrorMessage,
+} from "@/lib/images";
 import { supabase } from "@/lib/supabase";
 
 // ---------------------------------------------------------------------------
@@ -270,6 +277,26 @@ export async function importProducts(products: Product[]): Promise<void> {
     sort_order: (index + 1) * 10,
   }));
   await run(client().from("products").upsert(rows, { onConflict: "id", ignoreDuplicates: true }));
+}
+
+/**
+ * Envoie une photo de produit dans Supabase Storage (bucket « produits », admin
+ * uniquement) et renvoie son lien public, à enregistrer dans image_url.
+ */
+export async function uploadProductImage(file: Blob, name: string): Promise<string> {
+  if (!(PRODUCT_IMAGE_TYPES as readonly string[]).includes(file.type)) {
+    throw new Error("Format non accepté : choisissez une photo JPG, PNG ou WebP.");
+  }
+  if (file.size > PRODUCT_IMAGE_MAX_BYTES) throw new Error("Photo trop lourde : 5 Mo maximum.");
+  const bucket = client().storage.from(PRODUCT_IMAGES_BUCKET);
+  const path = productImagePath(name, file.type);
+  const { error } = await bucket.upload(path, file, {
+    contentType: file.type,
+    cacheControl: "31536000",
+    upsert: false,
+  });
+  if (error) throw new Error(storageErrorMessage(error.message));
+  return bucket.getPublicUrl(path).data.publicUrl;
 }
 
 /** Crée la commande côté base (prix recalculés) et renvoie sa référence. */

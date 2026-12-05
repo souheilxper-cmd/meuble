@@ -16,7 +16,7 @@ import { StorefrontShell } from "@/components/storefront/storefront-shell";
 import { CategoryCard } from "@/components/storefront/category-card";
 import { ProductCard, type ProductView } from "@/components/storefront/product-card";
 import { ProductDetails } from "@/components/storefront/product-details";
-import { CATEGORIES, formatPrice, type Product } from "@/data/products";
+import { priceLabel, shopCategories, type Product } from "@/data/products";
 import { DEFAULT_HERO_IMAGE, spotlightProduct } from "@/data/site-settings";
 import { useShop } from "@/store/shop";
 
@@ -56,6 +56,7 @@ function HomePage() {
     homeSettings.selectionCount,
   );
   const spotlight = spotlightProduct(homeSettings, products);
+  const categories = shopCategories(products);
 
   return (
     <StorefrontShell>
@@ -148,11 +149,7 @@ function HomePage() {
                   <span className="mt-1 block truncate text-xs font-extrabold">
                     {spotlight.title}
                   </span>
-                  <span className="mt-1 block text-[10px] font-bold">
-                    {spotlight.allowStandard
-                      ? formatPrice(spotlight.price)
-                      : `Sur devis · dès ${formatPrice(spotlight.price)}`}
-                  </span>
+                  <span className="mt-1 block text-[10px] font-bold">{priceLabel(spotlight)}</span>
                 </span>
                 <span className="circle-button bg-espresso text-espresso-foreground transition-colors group-hover:bg-primary">
                   <ArrowUpRight className="h-4 w-4" />
@@ -185,8 +182,14 @@ function HomePage() {
             Tout le catalogue <ArrowRight className="h-3.5 w-3.5" />
           </Link>
         </div>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-          {CATEGORIES.map((category) => (
+        <div
+          className={
+            categories.length === 4
+              ? "grid grid-cols-2 gap-3 lg:grid-cols-4"
+              : "grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5"
+          }
+        >
+          {categories.map((category) => (
             <CategoryCard key={category} category={category} />
           ))}
         </div>

@@ -1,15 +1,27 @@
-import { useMemo, useState, type FormEvent } from "react";
-import { Edit3, ImagePlus, Loader2, PackageOpen, PackagePlus, Search, Trash2 } from "lucide-react";
+import { useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import {
+  CloudUpload,
+  Edit3,
+  ImagePlus,
+  Loader2,
+  PackageOpen,
+  PackagePlus,
+  Search,
+  Trash2,
+  Upload,
+} from "lucide-react";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
 import {
   CATEGORIES,
-  formatPrice,
+  INITIAL_PRODUCTS,
+  priceLabel,
   type Category,
   type Product,
   type StockStatus,
 } from "@/data/products";
+import { isSitePhoto, PRODUCT_IMAGE_TYPES } from "@/lib/images";
 import { useShop } from "@/store/shop";
 
 const emptyProduct: Product = {
@@ -43,10 +55,21 @@ const errorMessage = (error: unknown) =>
   error instanceof Error ? error.message : "Opération impossible, réessayez.";
 
 export function AdminProducts() {
-  const { products, mode, catalogStatus, saveProduct, deleteProduct, importStarterCatalog } =
-    useShop();
+  const {
+    products,
+    mode,
+    catalogStatus,
+    saveProduct,
+    deleteProduct,
+    importStarterCatalog,
+    uploadProductImage,
+    transferSitePhotos,
+  } = useShop();
   const [saving, setSaving] = useState(false);
   const [importing, setImporting] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [transfer, setTransfer] = useState<{ done: number; total: number } | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("Tous");
   const [editing, setEditing] = useState<Product | null>(null);
@@ -60,6 +83,8 @@ export function AdminProducts() {
       ),
     [products, category, search],
   );
+  // Photos encore servies par le site (public/produits) : à transférer dans Supabase Storage.
+  const sitePhotos = products.filter((product) => isSitePhoto(product.image)).length;
 
   const save = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -69,13 +94,19 @@ export function AdminProducts() {
       return;
     }
     const data = new FormData(event.currentTarget);
+    const price = Number(data.get("price"));
+    // Un produit vendu en taille standard doit avoir un prix : sinon il serait commandé à 0 DT.
+    if (editing.allowStandard && !(price > 0)) {
+      toast.error("Indiquez le prix de la taille standard, ou désactivez la vente standard.");
+      return;
+    }
     const isNew = !editing.id;
     const product: Product = {
       ...editing,
       id: editing.id || slugify(String(data.get("title"))),
       title: String(data.get("title")).trim(),
       category: String(data.get("category")) as Category,
-      price: Number(data.get("price")),
+      price,
       dimensions: String(data.get("dimensions")),
       materials: String(data.get("materials"))
         .split(",")
@@ -112,6 +143,52 @@ export function AdminProducts() {
       toast.success("Produit supprimé");
     } catch (error) {
       toast.error(errorMessage(error));
+    }
+  };
+
+  const uploadPhoto = async (event: ChangeEvent<HTMLInputElement>) => {
+    const input = event.currentTarget;
+    const file = input.files?.[0];
+    const title = (input.form?.elements.namedItem("title") as HTMLInputElement | null)?.value;
+    input.value = "";
+    if (!file || !editing) return;
+    if (!(PRODUCT_IMAGE_TYPES as readonly string[]).includes(file.type)) {
+      toast.error("Format non accepté : choisissez une photo JPG, PNG ou WebP.");
+      return;
+    }
+    setUploading(true);
+    try {
+      const image = await uploadProductImage(file, editing.id || title || "produit");
+      // La fenêtre a pu être fermée pendant l'envoi : ne pas la rouvrir.
+      setEditing((current) => (current ? { ...current, image } : current));
+      toast.success("Photo envoyée dans Supabase. Enregistrez le meuble pour l'appliquer.");
+    } catch (error) {
+      toast.error(errorMessage(error));
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const sendSitePhotos = async () => {
+    let done = 0;
+    setTransfer({ done: 0, total: sitePhotos });
+    try {
+      done = await transferSitePhotos((count, total) => {
+        done = count;
+        setTransfer({ done: count, total });
+      });
+      toast.success(
+        done > 1 ? `${done} photos envoyées dans Supabase.` : "Photo envoyée dans Supabase.",
+      );
+    } catch (error) {
+      // Les photos déjà envoyées sont enregistrées : relancer reprend avec les suivantes.
+      toast.error(
+        done
+          ? `${errorMessage(error)} (${done}/${sitePhotos} envoyées, relancez pour terminer.)`
+          : errorMessage(error),
+      );
+    } finally {
+      setTransfer(null);
     }
   };
 
@@ -157,6 +234,40 @@ export function AdminProducts() {
           <PackagePlus className="h-4 w-4" /> Ajouter un meuble
         </button>
       </div>
+      {mode === "supabase" && sitePhotos > 0 && (
+        <div className="flex flex-col gap-4 rounded-[1.25rem] border border-primary/30 bg-primary/5 p-5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-3">
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary/10 text-primary">
+              <CloudUpload className="h-4 w-4" />
+            </span>
+            <div>
+              <p className="text-xs font-extrabold">
+                {sitePhotos} photo{sitePhotos > 1 ? "s" : ""} encore sur le site, pas dans Supabase
+              </p>
+              <p className="mt-1 max-w-xl text-[11px] leading-5 text-muted-foreground">
+                Envoyez-les dans le stockage Supabase : chaque meuble gardera la même photo, et vous
+                pourrez ensuite la changer ici sans toucher au code.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => void sendSitePhotos()}
+            disabled={!!transfer}
+            className="pill-button shrink-0 bg-primary text-primary-foreground disabled:opacity-60"
+          >
+            {transfer ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" /> Envoi {transfer.done}/{transfer.total}…
+              </>
+            ) : (
+              <>
+                <CloudUpload className="h-4 w-4" /> Envoyer les photos dans Supabase
+              </>
+            )}
+          </button>
+        </div>
+      )}
       <div className="overflow-hidden rounded-[1.25rem] border border-border bg-popover">
         <div className="flex items-center justify-between border-b border-border px-5 py-4">
           <p className="text-xs font-extrabold">Catalogue produits</p>
@@ -200,9 +311,7 @@ export function AdminProducts() {
                       {product.category}
                     </span>
                   </td>
-                  <td className="px-4 py-3 text-[11px] font-extrabold">
-                    {formatPrice(product.price)}
-                  </td>
+                  <td className="px-4 py-3 text-[11px] font-extrabold">{priceLabel(product)}</td>
                   <td className="px-4 py-3">
                     <div className="flex flex-wrap gap-1">
                       {product.allowStandard && (
@@ -268,7 +377,7 @@ export function AdminProducts() {
                   <p className="mt-2 max-w-sm text-xs leading-5 text-muted-foreground">
                     {catalogStatus === "error"
                       ? "Le catalogue n'a pas pu être chargé depuis Supabase. Vérifiez que db/schema.sql a bien été exécuté."
-                      : "Ajoutez vos meubles un par un, ou importez les 15 pièces de départ pour commencer."}
+                      : `Ajoutez vos meubles un par un, ou importez les ${INITIAL_PRODUCTS.length} réalisations de l'atelier pour commencer.`}
                   </p>
                   <button
                     type="button"
@@ -326,7 +435,9 @@ export function AdminProducts() {
                 </select>
               </label>
               <label className="text-[10px] font-bold">
-                Prix taille standard (DT) *
+                {editing.allowStandard
+                  ? "Prix taille standard (DT) *"
+                  : "Prix de départ (DT, 0 = sur devis sans prix)"}
                 <input
                   name="price"
                   required
@@ -394,20 +505,62 @@ export function AdminProducts() {
                   onCheckedChange={(allowCustom) => setEditing({ ...editing, allowCustom })}
                 />
               </label>
-              <label className="text-[10px] font-bold sm:col-span-2">
-                URL de l'image *
-                <div className="relative mt-2">
-                  <ImagePlus className="absolute left-3 top-3.5 h-4 w-4 text-muted-foreground" />
-                  <input
-                    name="image"
-                    required
-                    type="url"
-                    defaultValue={editing.image}
-                    placeholder="https://images.unsplash.com/..."
-                    className="admin-field pl-10"
-                  />
+              <div className="text-[10px] font-bold sm:col-span-2">
+                <label htmlFor="product-image">Photo *</label>
+                <div className="mt-2 flex gap-3">
+                  <div className="grid h-[5.5rem] w-24 shrink-0 place-items-center overflow-hidden rounded-xl border border-border bg-card">
+                    {uploading ? (
+                      <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+                    ) : editing.image ? (
+                      <img src={editing.image} alt="" className="h-full w-full object-cover" />
+                    ) : (
+                      <ImagePlus className="h-5 w-5 text-muted-foreground" />
+                    )}
+                  </div>
+                  <div className="min-w-0 flex-1 space-y-2">
+                    {mode === "supabase" ? (
+                      <>
+                        <input
+                          ref={fileInput}
+                          type="file"
+                          accept={PRODUCT_IMAGE_TYPES.join(",")}
+                          onChange={(event) => void uploadPhoto(event)}
+                          className="hidden"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => fileInput.current?.click()}
+                          disabled={uploading}
+                          className="pill-button min-h-10 border border-border px-4 py-2 text-[11px] disabled:opacity-60"
+                        >
+                          <Upload className="h-3.5 w-3.5" />
+                          {uploading ? "Envoi en cours…" : "Choisir une photo"}
+                        </button>
+                        <p className="font-normal text-muted-foreground">
+                          JPG, PNG ou WebP. La photo est réduite puis rangée dans Supabase.
+                        </p>
+                      </>
+                    ) : (
+                      <p className="font-normal leading-5 text-muted-foreground">
+                        Mode démo : collez le lien d'une image. L'envoi de photos depuis votre
+                        appareil marche une fois Supabase connecté.
+                      </p>
+                    )}
+                    <input
+                      id="product-image"
+                      name="image"
+                      required
+                      type="text"
+                      pattern="(https?://|/)\S+"
+                      title="Lien https://… ou image du site, par exemple /produits/porte-entree-01.webp"
+                      value={editing.image}
+                      onChange={(event) => setEditing({ ...editing, image: event.target.value })}
+                      placeholder="/produits/porte-entree-01.webp ou https://…"
+                      className="admin-field"
+                    />
+                  </div>
                 </div>
-              </label>
+              </div>
               <label className="text-[10px] font-bold sm:col-span-2">
                 Description *
                 <textarea
@@ -427,7 +580,7 @@ export function AdminProducts() {
                 </button>
                 <button
                   type="submit"
-                  disabled={saving}
+                  disabled={saving || uploading}
                   className="pill-button bg-primary text-primary-foreground disabled:opacity-60"
                 >
                   {saving && <Loader2 className="h-4 w-4 animate-spin" />}

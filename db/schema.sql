@@ -521,6 +521,40 @@ as $$
 $$;
 
 -- ---------------------------------------------------------------------
+-- Photos des produits (Supabase Storage)
+-- Bucket public « produits » : chacun peut afficher une photo par son lien,
+-- seuls les administrateurs peuvent en envoyer, remplacer ou supprimer.
+-- JPG, PNG ou WebP, 5 Mo maximum (l'admin réduit les photos avant l'envoi).
+-- ---------------------------------------------------------------------
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('produits', 'produits', true, 5242880, array['image/jpeg', 'image/png', 'image/webp'])
+on conflict (id) do update
+  set public = excluded.public,
+      file_size_limit = excluded.file_size_limit,
+      allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists "produits: lecture admin" on storage.objects;
+create policy "produits: lecture admin"
+  on storage.objects for select to authenticated
+  using (bucket_id = 'produits' and (select public.is_admin()));
+
+drop policy if exists "produits: envoi admin" on storage.objects;
+create policy "produits: envoi admin"
+  on storage.objects for insert to authenticated
+  with check (bucket_id = 'produits' and (select public.is_admin()));
+
+drop policy if exists "produits: remplacement admin" on storage.objects;
+create policy "produits: remplacement admin"
+  on storage.objects for update to authenticated
+  using (bucket_id = 'produits' and (select public.is_admin()))
+  with check (bucket_id = 'produits' and (select public.is_admin()));
+
+drop policy if exists "produits: suppression admin" on storage.objects;
+create policy "produits: suppression admin"
+  on storage.objects for delete to authenticated
+  using (bucket_id = 'produits' and (select public.is_admin()));
+
+-- ---------------------------------------------------------------------
 -- Droits d'accès (en plus des policies RLS ci-dessus)
 -- ---------------------------------------------------------------------
 revoke all on public.products, public.orders, public.quote_requests, public.admin_users, public.site_settings from anon, authenticated;
@@ -544,7 +578,8 @@ grant execute on function public.my_quotes() to authenticated;
 
 -- =====================================================================
 -- Après ce script :
---   1. exécutez db/seed.sql pour importer les 15 meubles de départ ;
+--   1. exécutez db/seed.sql pour importer les 14 réalisations de départ
+--      (base qui a encore les produits démo : db/catalogue-reel.sql) ;
 --   2. créez votre compte admin dans Authentication → Users → Add user
 --      (cochez « Auto Confirm User »), puis exécutez la requête ci-dessous.
 --      Un compte client créé sur le site n'est jamais admin : seuls les
@@ -554,7 +589,10 @@ grant execute on function public.my_quotes() to authenticated;
 --      select id from auth.users where email = 'VOTRE-EMAIL@exemple.com'
 --      on conflict do nothing;
 --
---   3. comptes clients sans e-mail de confirmation : Authentication →
+--   3. photos : dans l'admin › Produits, « Envoyer les photos dans
+--      Supabase » copie les photos du site dans le bucket « produits ».
+--      Les nouvelles photos s'envoient depuis la fiche de chaque produit.
+--   4. comptes clients sans e-mail de confirmation : Authentication →
 --      Sign In / Providers → laissez « Allow new users to sign up » activé
 --      et désactivez « Confirm email » (fournisseur Email).
 -- =====================================================================

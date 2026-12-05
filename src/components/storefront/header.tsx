@@ -12,7 +12,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { Input } from "@/components/ui/input";
-import { formatPrice } from "@/data/products";
+import { priceLabel } from "@/data/products";
 import { useAccount } from "@/store/account";
 import { useShop } from "@/store/shop";
 
@@ -180,7 +180,7 @@ export function Header() {
                     {product.category}
                   </span>
                 </span>
-                <span className="text-[11px] font-extrabold">{formatPrice(product.price)}</span>
+                <span className="text-[11px] font-extrabold">{priceLabel(product)}</span>
               </button>
             ))}
             {!results.length && (
@@ -214,7 +214,7 @@ export function Header() {
                       {product.category}
                     </span>
                     <span className="mt-2 block text-xs font-extrabold text-primary">
-                      {formatPrice(product.price)}
+                      {priceLabel(product)}
                     </span>
                   </span>
                 </button>
