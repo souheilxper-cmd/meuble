@@ -82,11 +82,12 @@ $$;
 create table if not exists public.products (
   id             text primary key check (id ~ '^[a-z0-9]+(-[a-z0-9]+)*$'),
   title          text not null check (char_length(title) between 1 and 120),
-  category       text not null check (category in ('Cuisine', 'Porte d''entrée', 'Chambre', 'Dressing', 'Table TV')),
+  category       text not null check (category in ('Cuisine', 'Porte d''entrée', 'Chambre', 'Dressing', 'Table TV', 'Bureau', 'Habillage mural')),
   price          numeric(12, 3) not null check (price >= 0),
   dimensions     text not null default '' check (char_length(dimensions) <= 120),
   materials      text[] not null default '{}',
   image_url      text not null default '' check (char_length(image_url) <= 1000),
+  gallery        text[] not null default '{}' check (cardinality(gallery) <= 12),
   description    text not null default '' check (char_length(description) <= 2000),
   stock          text not null default 'En stock' check (stock in ('En stock', 'Sur commande', 'Rupture')),
   featured       boolean not null default false,
@@ -98,6 +99,15 @@ create table if not exists public.products (
   updated_at     timestamptz not null default now(),
   constraint products_sellable check (allow_standard or allow_custom)
 );
+
+-- Base créée avant les photos multiples et les catégories Bureau / Habillage mural :
+-- « add column if not exists » et la contrainte recréée la mettent à jour.
+alter table public.products
+  add column if not exists gallery text[] not null default '{}'
+  check (cardinality(gallery) <= 12);
+alter table public.products drop constraint if exists products_category_check;
+alter table public.products add constraint products_category_check
+  check (category in ('Cuisine', 'Porte d''entrée', 'Chambre', 'Dressing', 'Table TV', 'Bureau', 'Habillage mural'));
 
 drop trigger if exists products_set_updated_at on public.products;
 create trigger products_set_updated_at
@@ -578,8 +588,10 @@ grant execute on function public.my_quotes() to authenticated;
 
 -- =====================================================================
 -- Après ce script :
---   1. exécutez db/seed.sql pour importer les 14 réalisations de départ
---      (base qui a encore les produits démo : db/catalogue-reel.sql) ;
+--   1. exécutez db/seed.sql pour importer les 45 réalisations de départ
+--      (base qui a encore les produits démo : db/catalogue-reel.sql, puis
+--      db/nouveaux-produits.sql ; base qui a déjà les 14 premières
+--      réalisations : db/nouveaux-produits.sql seulement) ;
 --   2. créez votre compte admin dans Authentication → Users → Add user
 --      (cochez « Auto Confirm User »), puis exécutez la requête ci-dessous.
 --      Un compte client créé sur le site n'est jamais admin : seuls les

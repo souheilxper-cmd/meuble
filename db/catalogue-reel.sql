@@ -10,6 +10,9 @@
 --   3. la carte « Nouvelle collection » passe sur « Mur TV Marbre LED » si elle
 --      montrait un produit supprimé.
 --
+-- Ensuite, pour les 31 réalisations ajoutées depuis (bureaux, chambres,
+-- habillages muraux…) : db/nouveaux-produits.sql.
+--
 -- Les commandes et devis déjà reçus ne changent pas : ils gardent le nom et
 -- le prix du produit. Ré-exécutable : une réalisation déjà présente (même id)
 -- n'est pas écrasée.

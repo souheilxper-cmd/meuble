@@ -3,6 +3,8 @@ import { Link } from "@tanstack/react-router";
 import {
   ArrowRight,
   Check,
+  ChevronLeft,
+  ChevronRight,
   Copy,
   Heart,
   MessageCircle,
@@ -17,7 +19,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { WhatsAppSquareLink } from "@/components/icons/whatsapp-icon";
 import type { ProductView } from "@/components/storefront/product-card";
 import { QuoteRequestForm } from "@/components/storefront/quote-request-form";
-import { formatPrice, startingPrice, type Product } from "@/data/products";
+import { formatPrice, productPhotos, startingPrice, type Product } from "@/data/products";
 import { shopWhatsAppForProduct, whatsappUrl } from "@/lib/contact";
 import { SHOP } from "@/lib/site";
 import { useAccount } from "@/store/account";
@@ -45,6 +47,9 @@ export function ProductDetails({
   const [mode, setMode] = useState<Mode>(defaultMode(product));
   const [view, setView] = useState<View>("details");
   const [reference, setReference] = useState<string | null>(null);
+  /** Photo affichée dans la galerie (0 = la principale). */
+  const [photo, setPhoto] = useState(0);
+  const [touchX, setTouchX] = useState<number | null>(null);
   const favorite = product ? favorites.includes(product.id) : false;
 
   // Réinitialiser pendant le rendu (pas d'écran intermédiaire) quand on ouvre
@@ -57,9 +62,15 @@ export function ProductDetails({
     setMode(quote ? "custom" : defaultMode(product));
     setView(quote ? "quote" : "details");
     setReference(null);
+    setPhoto(0);
   }
 
   if (!product) return null;
+
+  const photos = productPhotos(product);
+  const photoCount = Math.max(1, photos.length);
+  const photoIndex = Math.min(photo, photoCount - 1);
+  const showPhoto = (index: number) => setPhoto((index + photoCount) % photoCount);
 
   const bothModes = product.allowStandard && product.allowCustom;
   const outOfStock = product.stock === "Rupture";
@@ -94,15 +105,72 @@ export function ProductDetails({
         aria-label={`Détails de ${product.title}`}
       >
         <div className="grid lg:grid-cols-[1.05fr_1fr]">
-          <div className="relative min-h-[260px] overflow-hidden bg-card lg:min-h-[640px]">
+          <div
+            className="relative min-h-[300px] overflow-hidden bg-card sm:min-h-[380px] lg:min-h-[640px]"
+            onTouchStart={(event) => setTouchX(event.touches[0]?.clientX ?? null)}
+            onTouchEnd={(event) => {
+              const endX = event.changedTouches[0]?.clientX;
+              if (touchX !== null && endX !== undefined && Math.abs(endX - touchX) > 40) {
+                showPhoto(photoIndex + (endX < touchX ? 1 : -1));
+              }
+              setTouchX(null);
+            }}
+          >
             <img
-              src={product.image}
-              alt={product.title}
+              key={photos[photoIndex] ?? product.image}
+              src={photos[photoIndex] ?? product.image}
+              alt={
+                photoCount > 1
+                  ? `${product.title}, photo ${photoIndex + 1} sur ${photoCount}`
+                  : product.title
+              }
               className="absolute inset-0 h-full w-full object-cover"
             />
             <span className="glass-panel absolute left-5 top-5 rounded-full px-3 py-2 text-[10px] font-bold uppercase tracking-widest text-foreground">
               {product.category}
             </span>
+            {photoCount > 1 && (
+              <>
+                <span className="glass-panel absolute right-5 top-5 rounded-full px-3 py-2 text-[10px] font-bold text-foreground">
+                  {photoIndex + 1} / {photoCount}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => showPhoto(photoIndex - 1)}
+                  aria-label="Photo précédente"
+                  className="glass-panel absolute left-4 top-1/2 grid h-10 w-10 -translate-y-1/2 cursor-pointer place-items-center rounded-full text-foreground transition-colors hover:bg-espresso hover:text-espresso-foreground"
+                >
+                  <ChevronLeft className="h-5 w-5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => showPhoto(photoIndex + 1)}
+                  aria-label="Photo suivante"
+                  className="glass-panel absolute right-4 top-1/2 grid h-10 w-10 -translate-y-1/2 cursor-pointer place-items-center rounded-full text-foreground transition-colors hover:bg-espresso hover:text-espresso-foreground"
+                >
+                  <ChevronRight className="h-5 w-5" />
+                </button>
+                <div className="absolute inset-x-4 bottom-4 flex justify-center gap-2">
+                  {photos.map((url, index) => (
+                    <button
+                      key={url}
+                      type="button"
+                      onClick={() => setPhoto(index)}
+                      aria-label={`Voir la photo ${index + 1}`}
+                      aria-current={index === photoIndex}
+                      className={cn(
+                        "h-12 w-10 shrink-0 cursor-pointer overflow-hidden rounded-lg border-2 shadow-soft transition-opacity sm:h-16 sm:w-12",
+                        index === photoIndex
+                          ? "border-background"
+                          : "border-transparent opacity-70 hover:opacity-100",
+                      )}
+                    >
+                      <img src={url} alt="" className="h-full w-full object-cover" />
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
           </div>
           <div className="p-6 sm:p-9 lg:p-10">
             {view === "sent" && reference ? (

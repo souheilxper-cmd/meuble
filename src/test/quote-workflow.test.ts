@@ -149,15 +149,20 @@ describe("Conversion des lignes Supabase", () => {
       badge: "Nouveau",
       allowStandard: true,
     };
-    for (const product of [INITIAL_PRODUCTS[0]!, standard]) {
+    const gallery = INITIAL_PRODUCTS.find((product) => product.gallery.length > 1)!;
+    for (const product of [INITIAL_PRODUCTS[0]!, standard, gallery]) {
       const row = productToRow(product);
       expect(row).toMatchObject({
         image_url: product.image,
+        gallery: product.gallery,
         allow_standard: product.allowStandard,
         price: product.price,
       });
       expect(productFromRow(row)).toEqual(product);
     }
+    // Base pas encore mise à jour (sans colonne gallery) : galerie vide.
+    const { gallery: _missing, ...oldRow } = productToRow(gallery);
+    expect(productFromRow(oldRow).gallery).toEqual([]);
   });
 
   it("convertit les montants numeric renvoyés en texte", () => {

@@ -8,7 +8,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { INITIAL_PRODUCTS, type Product } from "@/data/products";
+import { INITIAL_PRODUCTS, productPhotos, type Product } from "@/data/products";
 import {
   DEMO_ORDERS,
   DEMO_QUOTES,
@@ -74,8 +74,8 @@ type ShopContextValue = {
   /** Envoie une photo dans Supabase Storage et renvoie son lien public (Supabase uniquement). */
   uploadProductImage: (file: Blob, name: string) => Promise<string>;
   /**
-   * Copie dans Supabase Storage les photos encore servies par le site (/produits/…)
-   * et met les produits à jour. Renvoie le nombre de photos envoyées.
+   * Copie dans Supabase Storage les photos encore servies par le site (/produits/…),
+   * principales et galeries, et met les produits à jour. Renvoie le nombre de photos envoyées.
    */
   transferSitePhotos: (onProgress?: (done: number, total: number) => void) => Promise<number>;
   placeOrder: (input: CheckoutInput) => Promise<string>;
@@ -93,7 +93,8 @@ type ShopContextValue = {
 const ShopContext = createContext<ShopContextValue | null>(null);
 
 const BASKET_KEY = "maison-nur-basket-v2";
-const DEMO_DATA_KEY = "maison-nur-demo-v2";
+// v3 : catalogue à 45 réalisations et galeries de photos.
+const DEMO_DATA_KEY = "maison-nur-demo-v3";
 
 type Basket = { cart: CartLine[]; favorites: string[] };
 type DemoData = {
@@ -102,6 +103,12 @@ type DemoData = {
   quotes: QuoteRequest[];
   homeSettings: HomeSettings;
 };
+
+/** Produit enregistré par une version précédente du site (sans galerie). */
+const withGallery = (product: Product): Product => ({
+  ...product,
+  gallery: Array.isArray(product.gallery) ? product.gallery : [],
+});
 
 /** Nouvelle tentative de chargement du catalogue : 3 s, 6 s, 12 s… jusqu'à 60 s. */
 const retryDelay = (attempt: number) => Math.min(60_000, 3_000 * 2 ** attempt);
@@ -168,7 +175,7 @@ export function ShopProvider({
     if (Array.isArray(basket?.favorites)) setFavorites(basket.favorites);
     if (mode === "local") {
       const demo = readStorage<DemoData>(DEMO_DATA_KEY);
-      if (Array.isArray(demo?.products)) setProducts(demo.products);
+      if (Array.isArray(demo?.products)) setProducts(demo.products.map(withGallery));
       if (Array.isArray(demo?.orders)) setOrders(demo.orders);
       if (Array.isArray(demo?.quotes)) setQuotes(demo.quotes);
       if (demo?.homeSettings) setHomeSettings(homeSettingsFrom(demo.homeSettings));
@@ -368,15 +375,28 @@ export function ShopProvider({
 
   const transferSitePhotos = useCallback(
     async (onProgress?: (done: number, total: number) => void) => {
-      const pending = productsRef.current.filter((product) => isSitePhoto(product.image));
+      const pending = productsRef.current.filter((product) =>
+        productPhotos(product).some(isSitePhoto),
+      );
+      const total = pending.reduce(
+        (sum, product) => sum + productPhotos(product).filter(isSitePhoto).length,
+        0,
+      );
       let done = 0;
-      for (const product of pending) {
-        const response = await fetch(product.image);
-        if (!response.ok) throw new Error(`Photo introuvable sur le site : ${product.image}`);
-        const image = await uploadProductImage(await response.blob(), product.id);
-        await saveProduct({ ...product, image }, false);
+      const send = async (url: string, name: string) => {
+        if (!isSitePhoto(url)) return url;
+        const response = await fetch(url);
+        if (!response.ok) throw new Error(`Photo introuvable sur le site : ${url}`);
+        const uploaded = await uploadProductImage(await response.blob(), name);
         done += 1;
-        onProgress?.(done, pending.length);
+        onProgress?.(done, total);
+        return uploaded;
+      };
+      for (const product of pending) {
+        const image = await send(product.image, product.id);
+        const gallery: string[] = [];
+        for (const url of product.gallery) gallery.push(await send(url, product.id));
+        await saveProduct({ ...product, image, gallery }, false);
       }
       return done;
     },

@@ -1,6 +1,6 @@
-import { ArrowUpRight, Heart, PencilRuler, ShoppingBag } from "lucide-react";
+import { ArrowUpRight, Heart, Images, PencilRuler, ShoppingBag } from "lucide-react";
 import { WhatsAppSquareLink } from "@/components/icons/whatsapp-icon";
-import { formatPrice, startingPrice, type Product } from "@/data/products";
+import { formatPrice, productPhotos, startingPrice, type Product } from "@/data/products";
 import { shopWhatsAppForProduct } from "@/lib/contact";
 import { useShop } from "@/store/shop";
 import { cn } from "@/lib/utils";
@@ -20,6 +20,7 @@ export function ProductCard({
   const outOfStock = product.stock === "Rupture";
   const whatsapp = shopWhatsAppForProduct(product);
   const both = product.allowStandard && product.allowCustom;
+  const photoCount = productPhotos(product).length;
 
   return (
     <article className="group flex min-w-0 flex-col">
@@ -56,6 +57,16 @@ export function ProductCard({
         >
           <Heart className={cn("h-4 w-4", favorite && "fill-current")} />
         </button>
+        {photoCount > 1 && (
+          <button
+            type="button"
+            onClick={() => onDetails(product)}
+            aria-label={`Voir les ${photoCount} photos de ${product.title}`}
+            className="glass-panel absolute bottom-4 left-4 flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-[10px] font-bold text-foreground transition-colors hover:bg-espresso hover:text-espresso-foreground"
+          >
+            <Images className="h-3.5 w-3.5" /> {photoCount} photos
+          </button>
+        )}
         <button
           type="button"
           onClick={() => onDetails(product)}

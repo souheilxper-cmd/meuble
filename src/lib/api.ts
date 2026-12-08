@@ -44,6 +44,8 @@ export type ProductRow = {
   dimensions: string;
   materials: string[] | null;
   image_url: string;
+  /** Absente tant que la dernière version de db/schema.sql n'a pas été exécutée. */
+  gallery?: string[] | null;
   description: string;
   stock: string;
   featured: boolean;
@@ -112,6 +114,7 @@ export function productFromRow(row: ProductRow): Product {
     dimensions: row.dimensions,
     materials: row.materials ?? [],
     image: row.image_url,
+    gallery: row.gallery ?? [],
     description: row.description,
     stock: pick<StockStatus>(STOCK_STATUSES, row.stock, "En stock"),
     featured: row.featured,
@@ -121,8 +124,9 @@ export function productFromRow(row: ProductRow): Product {
   };
 }
 
-export function productToRow(product: Product): Omit<ProductRow, "materials"> & {
+export function productToRow(product: Product): Omit<ProductRow, "materials" | "gallery"> & {
   materials: string[];
+  gallery: string[];
 } {
   return {
     id: product.id,
@@ -132,6 +136,7 @@ export function productToRow(product: Product): Omit<ProductRow, "materials"> & 
     dimensions: product.dimensions,
     materials: product.materials,
     image_url: product.image,
+    gallery: product.gallery,
     description: product.description,
     stock: product.stock,
     featured: product.featured,
@@ -220,9 +225,16 @@ export function toFriendlyError(error: PostgrestError | Error): Error {
     return new Error("Élément introuvable ou accès refusé. Actualisez la page.");
   }
   // Table absente : le fichier db/schema.sql à jour n'a pas encore été exécuté.
-  if (code === "PGRST205" || code === "42P01") {
+  // Colonne ou catégorie inconnue : base créée avant les photos multiples et les
+  // catégories Bureau / Habillage mural.
+  if (
+    code === "PGRST205" ||
+    code === "42P01" ||
+    code === "PGRST204" ||
+    (code === "23514" && error.message.includes("products_category_check"))
+  ) {
     return new Error(
-      "Table manquante dans Supabase : exécutez la dernière version de db/schema.sql dans l'éditeur SQL.",
+      "Base Supabase pas à jour : exécutez la dernière version de db/schema.sql dans l'éditeur SQL.",
     );
   }
   if (code === "23505") return new Error("Cet identifiant existe déjà.");

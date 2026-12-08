@@ -44,6 +44,13 @@ export const Route = createFileRoute("/")({
   component: HomePage,
 });
 
+/** Grille « Explorer par univers » selon le nombre de catégories qui ont des produits. */
+const CATEGORY_GRID: Record<number, string> = {
+  4: "grid grid-cols-2 gap-3 lg:grid-cols-4",
+  6: "grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6",
+  7: "grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7",
+};
+
 function HomePage() {
   const { products, homeSettings } = useShop();
   const [selected, setSelected] = useState<{ product: Product; view: ProductView } | null>(null);
@@ -184,9 +191,8 @@ function HomePage() {
         </div>
         <div
           className={
-            categories.length === 4
-              ? "grid grid-cols-2 gap-3 lg:grid-cols-4"
-              : "grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5"
+            CATEGORY_GRID[categories.length] ??
+            "grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5"
           }
         >
           {categories.map((category) => (

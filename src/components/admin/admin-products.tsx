@@ -9,6 +9,7 @@ import {
   Search,
   Trash2,
   Upload,
+  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -17,12 +18,17 @@ import {
   CATEGORIES,
   INITIAL_PRODUCTS,
   priceLabel,
+  productPhotos,
   type Category,
   type Product,
   type StockStatus,
 } from "@/data/products";
 import { isSitePhoto, PRODUCT_IMAGE_TYPES } from "@/lib/images";
-import { useShop } from "@/store/shop";
+import { useShop, type DataMode } from "@/store/shop";
+
+/** Photos en plus de la principale (limite de db/schema.sql). */
+const MAX_GALLERY = 12;
+const IMAGE_LINK = /^(https?:\/\/|\/)\S+$/;
 
 const emptyProduct: Product = {
   id: "",
@@ -32,6 +38,7 @@ const emptyProduct: Product = {
   dimensions: "",
   materials: [],
   image: "",
+  gallery: [],
   description: "",
   stock: "En stock",
   featured: false,
@@ -67,7 +74,8 @@ export function AdminProducts() {
   } = useShop();
   const [saving, setSaving] = useState(false);
   const [importing, setImporting] = useState(false);
-  const [uploading, setUploading] = useState(false);
+  /** Envoi en cours : photo principale ou photos de la galerie. */
+  const [uploading, setUploading] = useState<"main" | "gallery" | null>(null);
   const [transfer, setTransfer] = useState<{ done: number; total: number } | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const [search, setSearch] = useState("");
@@ -84,7 +92,10 @@ export function AdminProducts() {
     [products, category, search],
   );
   // Photos encore servies par le site (public/produits) : à transférer dans Supabase Storage.
-  const sitePhotos = products.filter((product) => isSitePhoto(product.image)).length;
+  const sitePhotos = products.reduce(
+    (sum, product) => sum + productPhotos(product).filter(isSitePhoto).length,
+    0,
+  );
 
   const save = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -101,6 +112,7 @@ export function AdminProducts() {
       return;
     }
     const isNew = !editing.id;
+    const image = String(data.get("image"));
     const product: Product = {
       ...editing,
       id: editing.id || slugify(String(data.get("title"))),
@@ -112,7 +124,10 @@ export function AdminProducts() {
         .split(",")
         .map((item) => item.trim())
         .filter(Boolean),
-      image: String(data.get("image")),
+      image,
+      gallery: editing.gallery.filter(
+        (url, index, all) => url !== image && all.indexOf(url) === index,
+      ),
       description: String(data.get("description")),
       stock: String(data.get("stock")) as StockStatus,
     };
@@ -146,26 +161,47 @@ export function AdminProducts() {
     }
   };
 
-  const uploadPhoto = async (event: ChangeEvent<HTMLInputElement>) => {
+  /** Envoie la photo principale, ou une ou plusieurs photos de galerie, dans Supabase. */
+  const uploadPhotos = async (event: ChangeEvent<HTMLInputElement>, target: "main" | "gallery") => {
     const input = event.currentTarget;
-    const file = input.files?.[0];
+    const files = Array.from(input.files ?? []).slice(0, target === "main" ? 1 : undefined);
     const title = (input.form?.elements.namedItem("title") as HTMLInputElement | null)?.value;
     input.value = "";
-    if (!file || !editing) return;
-    if (!(PRODUCT_IMAGE_TYPES as readonly string[]).includes(file.type)) {
+    if (!files.length || !editing) return;
+    if (files.some((file) => !(PRODUCT_IMAGE_TYPES as readonly string[]).includes(file.type))) {
       toast.error("Format non accepté : choisissez une photo JPG, PNG ou WebP.");
       return;
     }
-    setUploading(true);
+    if (target === "gallery" && editing.gallery.length + files.length > MAX_GALLERY) {
+      toast.error(`${MAX_GALLERY} autres photos au maximum par meuble.`);
+      return;
+    }
+    setUploading(target);
+    let sent = 0;
     try {
-      const image = await uploadProductImage(file, editing.id || title || "produit");
-      // La fenêtre a pu être fermée pendant l'envoi : ne pas la rouvrir.
-      setEditing((current) => (current ? { ...current, image } : current));
-      toast.success("Photo envoyée dans Supabase. Enregistrez le meuble pour l'appliquer.");
+      for (const file of files) {
+        const url = await uploadProductImage(file, editing.id || title || "produit");
+        sent += 1;
+        // La fenêtre a pu être fermée pendant l'envoi : ne pas la rouvrir.
+        setEditing((current) =>
+          !current
+            ? current
+            : target === "main"
+              ? { ...current, image: url }
+              : { ...current, gallery: [...current.gallery, url] },
+        );
+      }
+      toast.success(
+        target === "main"
+          ? "Photo envoyée dans Supabase. Enregistrez le meuble pour l'appliquer."
+          : `${sent > 1 ? `${sent} photos ajoutées` : "Photo ajoutée"} à la galerie. Enregistrez le meuble pour l'appliquer.`,
+      );
     } catch (error) {
-      toast.error(errorMessage(error));
+      toast.error(
+        sent ? `${errorMessage(error)} (${sent}/${files.length} envoyées.)` : errorMessage(error),
+      );
     } finally {
-      setUploading(false);
+      setUploading(null);
     }
   };
 
@@ -509,7 +545,7 @@ export function AdminProducts() {
                 <label htmlFor="product-image">Photo *</label>
                 <div className="mt-2 flex gap-3">
                   <div className="grid h-[5.5rem] w-24 shrink-0 place-items-center overflow-hidden rounded-xl border border-border bg-card">
-                    {uploading ? (
+                    {uploading === "main" ? (
                       <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
                     ) : editing.image ? (
                       <img src={editing.image} alt="" className="h-full w-full object-cover" />
@@ -524,17 +560,17 @@ export function AdminProducts() {
                           ref={fileInput}
                           type="file"
                           accept={PRODUCT_IMAGE_TYPES.join(",")}
-                          onChange={(event) => void uploadPhoto(event)}
+                          onChange={(event) => void uploadPhotos(event, "main")}
                           className="hidden"
                         />
                         <button
                           type="button"
                           onClick={() => fileInput.current?.click()}
-                          disabled={uploading}
+                          disabled={!!uploading}
                           className="pill-button min-h-10 border border-border px-4 py-2 text-[11px] disabled:opacity-60"
                         >
                           <Upload className="h-3.5 w-3.5" />
-                          {uploading ? "Envoi en cours…" : "Choisir une photo"}
+                          {uploading === "main" ? "Envoi en cours…" : "Choisir une photo"}
                         </button>
                         <p className="font-normal text-muted-foreground">
                           JPG, PNG ou WebP. La photo est réduite puis rangée dans Supabase.
@@ -561,6 +597,15 @@ export function AdminProducts() {
                   </div>
                 </div>
               </div>
+              <GalleryField
+                product={editing}
+                mode={mode}
+                uploading={uploading === "gallery"}
+                onUpload={(event) => void uploadPhotos(event, "gallery")}
+                onChange={(changes) =>
+                  setEditing((current) => (current ? { ...current, ...changes } : current))
+                }
+              />
               <label className="text-[10px] font-bold sm:col-span-2">
                 Description *
                 <textarea
@@ -580,7 +625,7 @@ export function AdminProducts() {
                 </button>
                 <button
                   type="submit"
-                  disabled={saving || uploading}
+                  disabled={saving || !!uploading}
                   className="pill-button bg-primary text-primary-foreground disabled:opacity-60"
                 >
                   {saving && <Loader2 className="h-4 w-4 animate-spin" />}
@@ -622,6 +667,147 @@ export function AdminProducts() {
           </div>
         </DialogContent>
       </Dialog>
+    </div>
+  );
+}
+
+/** Autres photos du même meuble : ajout (envoi ou lien), retrait, choix de la principale. */
+function GalleryField({
+  product,
+  mode,
+  uploading,
+  onUpload,
+  onChange,
+}: {
+  product: Product;
+  mode: DataMode;
+  uploading: boolean;
+  onUpload: (event: ChangeEvent<HTMLInputElement>) => void;
+  onChange: (changes: Pick<Product, "image" | "gallery">) => void;
+}) {
+  const [link, setLink] = useState("");
+  const fileInput = useRef<HTMLInputElement>(null);
+  const full = product.gallery.length >= MAX_GALLERY;
+
+  const addLink = () => {
+    const url = link.trim();
+    if (!IMAGE_LINK.test(url)) {
+      toast.error("Lien d'image invalide : collez un lien https://… ou /produits/….");
+      return;
+    }
+    if (url === product.image || product.gallery.includes(url)) {
+      toast.error("Cette photo est déjà dans la fiche.");
+      return;
+    }
+    if (full) {
+      toast.error(`${MAX_GALLERY} autres photos au maximum par meuble.`);
+      return;
+    }
+    onChange({ image: product.image, gallery: [...product.gallery, url] });
+    setLink("");
+  };
+
+  // La photo choisie devient la principale ; l'ancienne principale prend sa place.
+  const makeMain = (url: string) =>
+    onChange({
+      image: url,
+      gallery: product.gallery.map((item) => (item === url ? product.image : item)).filter(Boolean),
+    });
+
+  return (
+    <div className="text-[10px] font-bold sm:col-span-2">
+      <p>
+        Autres photos du meuble{" "}
+        <span className="font-normal text-muted-foreground">
+          ({product.gallery.length}/{MAX_GALLERY}) · autres angles, même pièce
+        </span>
+      </p>
+      {(product.gallery.length > 0 || uploading) && (
+        <ul className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-4">
+          {product.gallery.map((url, index) => (
+            <li
+              key={url}
+              className="relative aspect-square overflow-hidden rounded-xl border border-border bg-card"
+            >
+              <img src={url} alt={`Photo ${index + 2}`} className="h-full w-full object-cover" />
+              <div className="absolute inset-x-1.5 bottom-1.5 flex gap-1">
+                <button
+                  type="button"
+                  onClick={() => makeMain(url)}
+                  aria-label={`Mettre la photo ${index + 2} en principale`}
+                  className="glass-panel h-7 min-w-0 flex-1 cursor-pointer truncate rounded-full px-2 text-[9px] font-bold text-foreground hover:bg-espresso hover:text-espresso-foreground"
+                >
+                  Principale
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onChange({
+                      image: product.image,
+                      gallery: product.gallery.filter((item) => item !== url),
+                    })
+                  }
+                  aria-label={`Retirer la photo ${index + 2}`}
+                  className="glass-panel grid h-7 w-7 shrink-0 cursor-pointer place-items-center rounded-full text-foreground hover:bg-destructive hover:text-destructive-foreground"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </li>
+          ))}
+          {uploading && (
+            <li className="grid aspect-square place-items-center rounded-xl border border-dashed border-border">
+              <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+            </li>
+          )}
+        </ul>
+      )}
+      <div className="mt-2 flex flex-wrap gap-2">
+        {mode === "supabase" && (
+          <>
+            <input
+              ref={fileInput}
+              type="file"
+              multiple
+              accept={PRODUCT_IMAGE_TYPES.join(",")}
+              onChange={onUpload}
+              className="hidden"
+            />
+            <button
+              type="button"
+              onClick={() => fileInput.current?.click()}
+              disabled={uploading || full}
+              className="pill-button min-h-10 border border-border px-4 py-2 text-[11px] disabled:opacity-60"
+            >
+              <ImagePlus className="h-3.5 w-3.5" />
+              {uploading ? "Envoi en cours…" : "Ajouter des photos"}
+            </button>
+          </>
+        )}
+        <div className="flex min-w-[240px] flex-1 gap-2">
+          <input
+            value={link}
+            onChange={(event) => setLink(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.preventDefault();
+                addLink();
+              }
+            }}
+            aria-label="Lien d'une autre photo"
+            placeholder="/produits/chambre-02.webp ou https://…"
+            className="admin-field min-w-0 flex-1"
+          />
+          <button
+            type="button"
+            onClick={addLink}
+            disabled={full}
+            className="pill-button min-h-10 shrink-0 border border-border px-4 py-2 text-[11px] disabled:opacity-60"
+          >
+            Ajouter
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

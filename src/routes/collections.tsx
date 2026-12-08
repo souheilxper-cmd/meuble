@@ -125,19 +125,19 @@ function CollectionsPage() {
         <div className="mb-8 flex items-end justify-between">
           <div>
             <p className="text-[9px] font-bold uppercase tracking-[0.2em] text-primary">
-              Cinq savoir-faire
+              Sept savoir-faire
             </p>
             <h2 className="display-title mt-4 text-5xl sm:text-6xl">Un univers à la fois</h2>
           </div>
           <ArrowUpRight className="h-7 w-7 text-primary" />
         </div>
-        <div className="grid overflow-hidden rounded-[1.5rem] border border-border sm:grid-cols-2 lg:grid-cols-5">
+        <div className="grid gap-px overflow-hidden rounded-[1.5rem] border border-border bg-border sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7">
           {CATEGORIES.map((category, index) => (
             <Link
               key={category}
               to="/catalogue"
               search={{ category, q: undefined }}
-              className="group flex items-center justify-between border-b border-border p-5 last:border-b-0 hover:bg-card sm:border-r sm:[&:nth-child(2n)]:border-r-0 lg:border-b-0 lg:[&:nth-child(2n)]:border-r lg:last:border-r-0"
+              className="group flex items-center justify-between bg-background p-5 hover:bg-card sm:last:col-span-2 xl:last:col-span-1"
             >
               <span>
                 <span className="block text-[9px] text-muted-foreground">0{index + 1}</span>
