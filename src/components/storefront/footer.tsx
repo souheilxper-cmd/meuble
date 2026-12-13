@@ -185,9 +185,6 @@ export function Footer() {
             <span className="flex items-center gap-1.5">
               <ShieldCheck className="h-3.5 w-3.5" /> Garantie 5 ans
             </span>
-            <Link to="/admin" className="hover:text-sand">
-              Espace administrateur
-            </Link>
           </p>
         </div>
       </div>

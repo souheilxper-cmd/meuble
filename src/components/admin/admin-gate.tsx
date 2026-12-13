@@ -139,9 +139,8 @@ export function AdminForbidden({
       </span>
       <h1 className="mt-5 text-xl font-extrabold tracking-tight">Accès réservé</h1>
       <p className="mt-2 text-xs leading-5 text-muted-foreground">
-        Le compte <strong className="text-foreground">{email}</strong> n'est pas administrateur de
-        la boutique. Ajoutez-le à la table <code>admin_users</code> dans Supabase, puis
-        reconnectez-vous.
+        Cette page est réservée à l'équipe de la boutique. Vous êtes connecté avec{" "}
+        <strong className="text-foreground">{email}</strong>, qui n'y a pas accès.
       </p>
       <button
         type="button"

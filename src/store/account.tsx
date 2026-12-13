@@ -32,6 +32,11 @@ type AccountContextValue = {
   mode: "supabase" | "local";
   status: AccountStatus;
   account: Account | null;
+  /**
+   * Le compte connecté est-il dans admin_users ? null = vérification en cours.
+   * Sert à l'affichage seulement : les droits réels viennent des règles RLS.
+   */
+  isAdmin: boolean | null;
   signUp: (input: SignUpInput) => Promise<SignUpResult>;
   /** Renvoie un message d'erreur, ou null si la connexion a réussi. */
   signIn: (email: string, password: string) => Promise<string | null>;
@@ -93,6 +98,8 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null | undefined>(undefined);
   // null = comptes de démonstration pas encore lus depuis le navigateur.
   const [local, setLocal] = useState<LocalAccounts | null>(null);
+  // Résultat gardé avec son compte : il ne vaut jamais pour le compte suivant.
+  const [adminCheck, setAdminCheck] = useState<{ userId: string; isAdmin: boolean } | null>(null);
 
   useEffect(() => {
     if (!supabase) {
@@ -120,6 +127,29 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   }, [local]);
 
   const sessionUser = session?.user ?? null;
+  const userId = sessionUser?.id ?? null;
+
+  useEffect(() => {
+    if (!supabase || !userId) {
+      setAdminCheck(null);
+      return;
+    }
+    let active = true;
+    void supabase.rpc("is_admin").then(({ data, error }) => {
+      if (!active) return;
+      if (error) console.error("Vérification administrateur impossible", error);
+      setAdminCheck({ userId, isAdmin: !error && data === true });
+    });
+    return () => {
+      active = false;
+    };
+  }, [userId]);
+
+  let isAdmin: boolean | null = false;
+  if (mode === "supabase" && userId) {
+    isAdmin = adminCheck?.userId === userId ? adminCheck.isAdmin : null;
+  }
+
   const account = useMemo<Account | null>(() => {
     if (mode === "supabase") return sessionUser ? accountFromUser(sessionUser) : null;
     const user = local?.users.find((item) => item.id === local.currentId);
@@ -211,8 +241,8 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo<AccountContextValue>(
-    () => ({ mode, status, account, signUp, signIn, signOut, updateProfile }),
-    [mode, status, account, signUp, signIn, signOut, updateProfile],
+    () => ({ mode, status, account, isAdmin, signUp, signIn, signOut, updateProfile }),
+    [mode, status, account, isAdmin, signUp, signIn, signOut, updateProfile],
   );
 
   return <AccountContext.Provider value={value}>{children}</AccountContext.Provider>;

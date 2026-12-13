@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/sheet";
 import { Input } from "@/components/ui/input";
 import { priceLabel } from "@/data/products";
+import { useShowAdminLink } from "@/lib/admin-auth";
 import { useAccount } from "@/store/account";
 import { useShop } from "@/store/shop";
 
@@ -27,6 +28,7 @@ const navigation = [
 export function Header() {
   const { cartCount, favorites, products, setCartPanel, homeSettings } = useShop();
   const { account } = useAccount();
+  const showAdminLink = useShowAdminLink();
   const accountInitial = (account?.profile.name.trim() || account?.email || "")
     .charAt(0)
     .toUpperCase();
@@ -87,13 +89,16 @@ export function Header() {
             >
               <Search className="h-[17px] w-[17px]" />
             </button>
-            <Link
-              to="/admin"
-              aria-label="Ouvrir l'espace administrateur"
-              className="hidden h-10 w-10 place-items-center rounded-full transition-colors hover:bg-card sm:grid"
-            >
-              <LayoutDashboard className="h-[17px] w-[17px]" />
-            </Link>
+            {showAdminLink && (
+              <Link
+                to="/admin"
+                aria-label="Ouvrir le dashboard"
+                title="Dashboard"
+                className="hidden h-10 w-10 place-items-center rounded-full transition-colors hover:bg-card sm:grid"
+              >
+                <LayoutDashboard className="h-[17px] w-[17px]" />
+              </Link>
+            )}
             <Link
               to="/compte"
               search={{ mode: undefined }}
@@ -263,9 +268,11 @@ export function Header() {
               <UserRound className="h-4 w-4" />{" "}
               {account ? "Mon compte" : "Se connecter / Créer un compte"}
             </Link>
-            <Link to="/admin" className="pill-button border border-border text-xs">
-              <LayoutDashboard className="h-4 w-4" /> Admin
-            </Link>
+            {showAdminLink && (
+              <Link to="/admin" className="pill-button border border-border text-xs">
+                <LayoutDashboard className="h-4 w-4" /> Dashboard
+              </Link>
+            )}
             <button
               type="button"
               onClick={() => {

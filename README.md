@@ -24,7 +24,8 @@ Supabase (Postgres, Auth, Row Level Security) · Vercel.
   (no confirmation email, see setup step 4). Signed-in customers get their details pre-filled and
   follow their own orders and quotes, including the quote price, with a progress bar. Ordering
   without an account still works.
-- **Admin `/admin`** (Supabase login, admins only):
+- **Admin `/admin`** (Supabase login, admins only). Visitors and customers see no link to it: type
+  `/admin` in the address bar and sign in. The dashboard button then shows in the site header.
   - overview built from real data. Payment is on delivery, so the **chiffre d'affaires** counts
     what is delivered: standard orders and sur-mesure quotes (with their quoted price) marked
     _Livré_, in the month of delivery. Confirmed or in-production work shows apart as
@@ -77,6 +78,25 @@ Scripts: `npm run build`, `npm run typecheck`, `npm run lint`, `npm test`.
 5. **Copy the keys.** In **Project Settings → API**, copy the _Project URL_ and the
    **anon public** key into `.env.local`. Never use the `service_role` key: the app doesn't need
    it, and it bypasses every security rule.
+
+### E-mail the owner about new orders and quotes (optional)
+
+The database e-mails the owner through [Resend](https://resend.com) for every order and quote
+request, plus a recap at 8:00 (Tunis) of anything still _En attente_ after 24 hours.
+
+1. Create the Resend account **with the owner's address**: without a verified domain, Resend only
+   delivers to the account's own address. Create an API key with _Sending access_.
+2. In Supabase, go to **Integrations → Vault → Add new secret**: name `resend_api_key`, value the
+   key. Never put it in the code, in a `VITE_*` variable or in a SQL file.
+3. Run [`db/notifications.sql`](db/notifications.sql) in the SQL editor.
+4. Set the address used by the dashboard button, then send a test:
+   ```sql
+   update private.email_settings set site_url = 'https://your-site.example';
+   select private.send_test_email();
+   ```
+
+The recipient, sender, daily limit and on/off switch are in `private.email_settings`. The comments
+at the end of the script show how to read Resend's answer if nothing arrives.
 
 ### What the security rules allow
 
