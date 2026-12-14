@@ -44,29 +44,56 @@ export function formatCustomDimensions(dimensions: {
 
 const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? name;
 
-/** Message WhatsApp pré-rempli pour répondre à une demande de devis. */
+/** Cœur du message : le prix n'est proposé que tant que le client n'a pas accepté le devis. */
+function quoteStatusLines(quote: QuoteRequest): string[] {
+  switch (quote.status) {
+    case "Confirmé":
+      return [
+        "Votre projet est bien confirmé, merci pour votre confiance.",
+        "Nous vous tiendrons au courant de l'avancement de la fabrication.",
+      ];
+    case "En fabrication":
+      return [
+        "Votre projet est en cours de fabrication dans notre atelier.",
+        "Nous vous contacterons pour convenir de la date de livraison et d'installation.",
+      ];
+    case "Livré":
+      return [
+        "Votre projet a bien été livré, merci pour votre confiance.",
+        "N'hésitez pas à nous écrire si vous avez la moindre question.",
+      ];
+    case "Annulé":
+      return [
+        "Votre demande a été annulée.",
+        "N'hésitez pas à nous écrire si vous souhaitez la reprendre.",
+      ];
+    default:
+      return quote.quotedPrice != null
+        ? [
+            `Notre devis s'élève à ${formatPrice(quote.quotedPrice)}, fabrication, livraison et installation comprises.`,
+            "Souhaitez-vous que nous lancions la fabrication ?",
+          ]
+        : ["Pouvons-nous convenir d'un moment pour affiner les détails de votre projet ?"];
+  }
+}
+
+/** Message WhatsApp pré-rempli pour écrire au client d'un devis, selon son avancement. */
 export function quoteWhatsAppMessage(quote: QuoteRequest): string {
   const subject = quote.productTitle
     ? `${quote.productTitle} sur-mesure`
     : `votre projet${quote.productCategory ? ` (${quote.productCategory})` : ""}`;
   const dimensions = formatCustomDimensions(quote);
   const details = [dimensions, quote.material].filter(Boolean).join(", ");
-  const lines = [
+  return [
     `Bonjour ${firstName(quote.customer.name)},`,
     "",
     `Ici l'atelier ${SHOP.name}, au sujet de votre demande ${quote.reference} pour ${subject}${details ? ` (${details})` : ""}.`,
-  ];
-  if (quote.quotedPrice != null) {
-    lines.push(
-      "",
-      `Notre devis s'élève à ${formatPrice(quote.quotedPrice)}, fabrication, livraison et installation comprises.`,
-      "Souhaitez-vous que nous lancions la fabrication ?",
-    );
-  } else {
-    lines.push("", "Pouvons-nous convenir d'un moment pour affiner les détails de votre projet ?");
-  }
-  lines.push("", "Bien cordialement,", SHOP.name);
-  return lines.join("\n");
+    "",
+    ...quoteStatusLines(quote),
+    "",
+    "Bien cordialement,",
+    SHOP.name,
+  ].join("\n");
 }
 
 /** Message WhatsApp pré-rempli pour confirmer une commande. */
@@ -89,9 +116,11 @@ export function orderWhatsAppMessage(order: Order): string {
 /** Message WhatsApp envoyé à la boutique depuis une fiche produit. */
 export function productWhatsAppMessage(product: Product): string {
   const price = product.allowStandard ? ` à ${formatPrice(product.price)}` : "";
+  // « Sur mesure » n'est pas une mesure : on ne cite que des dimensions chiffrées.
+  const hasSize = /\d/.test(product.dimensions);
   return [
     `Bonjour ${SHOP.name}, je suis intéressé(e) par « ${product.title} »${price}.`,
-    `Dimensions standard : ${product.dimensions}.`,
+    ...(hasSize ? [`Dimensions standard : ${product.dimensions}.`] : []),
     "Pouvez-vous me renseigner ?",
   ].join("\n");
 }

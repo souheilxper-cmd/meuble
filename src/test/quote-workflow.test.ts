@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEMO_QUOTES, type QuoteRequest } from "@/data/orders";
+import { DEMO_QUOTES, QUOTE_STATUSES, type QuoteRequest, type QuoteStatus } from "@/data/orders";
 import { INITIAL_PRODUCTS } from "@/data/products";
 import {
   checkoutSchema,
@@ -129,6 +129,28 @@ describe("Liens WhatsApp", () => {
     const url = whatsappUrl(quote.customer.phone, message);
     expect(url).toMatch(/^https:\/\/wa\.me\/21655714820\?text=/);
     expect(decodeURIComponent(url!.split("text=")[1]!)).toBe(message);
+  });
+
+  it("adapte le message du devis à son avancement", () => {
+    const quote: QuoteRequest = { ...DEMO_QUOTES[0]!, quotedPrice: 9800 };
+    const question = "Souhaitez-vous que nous lancions la fabrication ?";
+    const expected: Record<QuoteStatus, string> = {
+      "En attente": question,
+      "Devis envoyé": question,
+      Confirmé: "Votre projet est bien confirmé",
+      "En fabrication": "Votre projet est en cours de fabrication",
+      Livré: "Votre projet a bien été livré",
+      Annulé: "Votre demande a été annulée",
+    };
+    for (const status of QUOTE_STATUSES) {
+      const message = quoteWhatsAppMessage({ ...quote, status });
+      expect(message).toContain(quote.reference);
+      expect(message).toContain(expected[status]);
+      // Une fois le devis accepté ou annulé : ni prix, ni question sur la fabrication.
+      const isOffer = expected[status] === question;
+      expect(message.includes(question)).toBe(isOffer);
+      expect(/9\s?800 DT/.test(message)).toBe(isOffer);
+    }
   });
 
   it("n'affiche que les dimensions connues", () => {

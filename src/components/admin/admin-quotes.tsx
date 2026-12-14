@@ -189,12 +189,14 @@ function QuoteDetail({ quote }: { quote: QuoteRequest }) {
     );
   };
 
-  // Le message WhatsApp reprend le prix saisi, même s'il n'est pas encore enregistré.
-  const draft: QuoteRequest = { ...quote, quotedPrice: priceInvalid ? null : parsedPrice };
+  // Le message WhatsApp reprend le prix et le statut affichés, même pas encore enregistrés.
+  const draft: QuoteRequest = { ...quote, status, quotedPrice: priceInvalid ? null : parsedPrice };
 
   const onWhatsApp = () => {
     // Envoyer un prix à un client « En attente » = le devis part : on le note.
-    if (!priceInvalid && parsedPrice != null && quote.status === "En attente") {
+    // Pour les autres statuts choisis, le message ne contient pas de prix.
+    const sendsOffer = status === "En attente" || status === "Devis envoyé";
+    if (sendsOffer && !priceInvalid && parsedPrice != null && quote.status === "En attente") {
       setStatus("Devis envoyé");
       void save(
         { quotedPrice: parsedPrice, status: "Devis envoyé", adminNotes: adminNotes.trim() || null },

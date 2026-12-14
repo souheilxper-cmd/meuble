@@ -60,4 +60,15 @@ describe("bouton WhatsApp des produits", () => {
     expect(url).toMatch(/^https:\/\/wa\.me\/21629061059\?text=/);
     expect(decodeURIComponent(url!.split("text=")[1]!)).toContain(product.title);
   });
+
+  it("ne cite les dimensions standard que si le produit a de vraies mesures", () => {
+    const messageFor = (dimensions: string) => {
+      const url = shopWhatsAppForProduct({ ...INITIAL_PRODUCTS[0]!, dimensions });
+      return decodeURIComponent(url!.split("text=")[1]!);
+    };
+    expect(messageFor("Sur mesure")).not.toContain("Dimensions standard");
+    expect(messageFor("L 240 × H 200 × P 40 cm")).toContain(
+      "Dimensions standard : L 240 × H 200 × P 40 cm.",
+    );
+  });
 });
