@@ -601,5 +601,9 @@ export const priceLabel = (product: Pick<Product, "price" | "allowStandard">) =>
     ? formatPrice(product.price)
     : ["Sur devis", startingPrice(product)].filter(Boolean).join(" · ");
 
+/** Vrai si la fiche donne une taille chiffrée : « Sur mesure » n'est pas une taille standard. */
+export const hasStandardSize = (product: Pick<Product, "dimensions">) =>
+  /\d/.test(product.dimensions);
+
 export const findProduct = (id: string, products: Product[]) =>
   products.find((product) => product.id === id);

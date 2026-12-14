@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { DEMO_QUOTES, QUOTE_STATUSES, type QuoteRequest, type QuoteStatus } from "@/data/orders";
+import {
+  DEMO_QUOTES,
+  ORDER_STATUSES,
+  QUOTE_STATUSES,
+  type Order,
+  type OrderStatus,
+  type QuoteRequest,
+  type QuoteStatus,
+} from "@/data/orders";
 import { INITIAL_PRODUCTS } from "@/data/products";
 import {
   checkoutSchema,
@@ -10,6 +18,7 @@ import {
 } from "@/lib/forms";
 import {
   formatCustomDimensions,
+  orderWhatsAppMessage,
   quoteWhatsAppMessage,
   toInternationalNumber,
   whatsappUrl,
@@ -150,6 +159,37 @@ describe("Liens WhatsApp", () => {
       const isOffer = expected[status] === question;
       expect(message.includes(question)).toBe(isOffer);
       expect(/9\s?800 DT/.test(message)).toBe(isOffer);
+    }
+  });
+
+  it("adapte le message de la commande à son avancement", () => {
+    const order: Omit<Order, "status"> = {
+      id: "commande-1",
+      reference: "CMD-2026-01001",
+      customer: DEMO_QUOTES[0]!.customer,
+      items: [{ productId: "table-basse", title: "Table basse", quantity: 2, price: 1200 }],
+      total: 2400,
+      notes: null,
+      adminNotes: null,
+      createdAt: "2026-12-02T08:45:00Z",
+    };
+    const expected: Record<OrderStatus, string> = {
+      "En attente": "Merci pour votre commande CMD-2026-01001 chez BS Meuble",
+      Confirmé: "Votre commande est bien confirmée",
+      "En fabrication": "Votre commande est en cours de fabrication",
+      Livré: "Votre commande a bien été livrée",
+      Annulé: "Votre commande a été annulée",
+    };
+    for (const status of ORDER_STATUSES) {
+      const message = orderWhatsAppMessage({ ...order, status });
+      expect(message).toContain(expected[status]);
+      expect(message).toContain("CMD-2026-01001");
+      expect(message.includes("Merci pour votre commande")).toBe(status === "En attente");
+      expect(message).toContain("• Table basse × 2");
+      expect(message).toMatch(/Total : 2\s?400 DT/);
+      // Plus de livraison à organiser une fois la commande livrée ou annulée.
+      const toDeliver = status !== "Livré" && status !== "Annulé";
+      expect(message.includes("convenir de la date de livraison")).toBe(toDeliver);
     }
   });
 

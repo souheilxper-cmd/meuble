@@ -1,5 +1,5 @@
-import { formatPrice, type Product } from "@/data/products";
-import type { Order, QuoteRequest } from "@/data/orders";
+import { formatPrice, hasStandardSize, type Product } from "@/data/products";
+import type { Order, OrderStatus, QuoteRequest } from "@/data/orders";
 import { SHOP } from "@/lib/site";
 
 export const digitsOf = (value: string) => value.replace(/\D/g, "");
@@ -96,17 +96,47 @@ export function quoteWhatsAppMessage(quote: QuoteRequest): string {
   ].join("\n");
 }
 
-/** Message WhatsApp pré-rempli pour confirmer une commande. */
+/** Fin du message : plus de livraison à organiser une fois la commande livrée ou annulée. */
+function orderStatusLines(status: OrderStatus): string[] {
+  switch (status) {
+    case "Confirmé":
+      return [
+        "Votre commande est bien confirmée, merci pour votre confiance.",
+        "Nous vous contacterons pour convenir de la date de livraison et d'installation.",
+      ];
+    case "En fabrication":
+      return [
+        "Votre commande est en cours de fabrication dans notre atelier.",
+        "Nous vous contacterons pour convenir de la date de livraison et d'installation.",
+      ];
+    case "Livré":
+      return [
+        "Votre commande a bien été livrée, merci pour votre confiance.",
+        "N'hésitez pas à nous écrire si vous avez la moindre question.",
+      ];
+    case "Annulé":
+      return [
+        "Votre commande a été annulée.",
+        "N'hésitez pas à nous écrire si vous souhaitez la reprendre.",
+      ];
+    default:
+      return ["Nous vous contactons pour convenir de la date de livraison et d'installation."];
+  }
+}
+
+/** Message WhatsApp pré-rempli pour écrire au client d'une commande, selon son avancement. */
 export function orderWhatsAppMessage(order: Order): string {
   const items = order.items.map((item) => `• ${item.title} × ${item.quantity}`).join("\n");
   return [
     `Bonjour ${firstName(order.customer.name)},`,
     "",
-    `Merci pour votre commande ${order.reference} chez ${SHOP.name} :`,
+    order.status === "En attente"
+      ? `Merci pour votre commande ${order.reference} chez ${SHOP.name} :`
+      : `Ici l'atelier ${SHOP.name}, au sujet de votre commande ${order.reference} :`,
     items,
     `Total : ${formatPrice(order.total)}`,
     "",
-    "Nous vous contactons pour convenir de la date de livraison et d'installation.",
+    ...orderStatusLines(order.status),
     "",
     "Bien cordialement,",
     SHOP.name,
@@ -116,11 +146,9 @@ export function orderWhatsAppMessage(order: Order): string {
 /** Message WhatsApp envoyé à la boutique depuis une fiche produit. */
 export function productWhatsAppMessage(product: Product): string {
   const price = product.allowStandard ? ` à ${formatPrice(product.price)}` : "";
-  // « Sur mesure » n'est pas une mesure : on ne cite que des dimensions chiffrées.
-  const hasSize = /\d/.test(product.dimensions);
   return [
     `Bonjour ${SHOP.name}, je suis intéressé(e) par « ${product.title} »${price}.`,
-    ...(hasSize ? [`Dimensions standard : ${product.dimensions}.`] : []),
+    ...(hasStandardSize(product) ? [`Dimensions standard : ${product.dimensions}.`] : []),
     "Pouvez-vous me renseigner ?",
   ].join("\n");
 }

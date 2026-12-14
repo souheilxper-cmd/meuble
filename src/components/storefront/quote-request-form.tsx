@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Field, fieldProps, focusFirstError } from "@/components/field";
 import { WOOD_FINISHES } from "@/data/orders";
-import type { Product } from "@/data/products";
+import { hasStandardSize, type Product } from "@/data/products";
 import { parseForm, parseStandardDimensions, quoteFormSchema, type FieldErrors } from "@/lib/forms";
 import { useAccount } from "@/store/account";
 import { useShop } from "@/store/shop";
@@ -98,9 +98,11 @@ export function QuoteRequestForm({
             Modèle de référence · {product.category}
           </p>
           <p className="truncate text-sm font-extrabold">{product.title}</p>
-          <p className="truncate text-[10px] text-muted-foreground">
-            Standard : {product.dimensions}
-          </p>
+          {hasStandardSize(product) && (
+            <p className="truncate text-[10px] text-muted-foreground">
+              Standard : {product.dimensions}
+            </p>
+          )}
         </div>
       </div>
 

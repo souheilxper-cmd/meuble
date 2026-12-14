@@ -182,7 +182,8 @@ function OrderDetail({ order }: { order: Order }) {
           <ContactActions
             phone={order.customer.phone}
             email={order.customer.email}
-            whatsappMessage={orderWhatsAppMessage(order)}
+            // Le message suit le statut affiché, même pas encore enregistré.
+            whatsappMessage={orderWhatsAppMessage({ ...order, status })}
           />
         </div>
       </section>
