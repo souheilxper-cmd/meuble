@@ -57,7 +57,7 @@ describe("bouton WhatsApp des produits", () => {
   it("ouvre la conversation avec le numéro de la boutique", () => {
     const product = INITIAL_PRODUCTS[0]!;
     const url = shopWhatsAppForProduct(product);
-    expect(url).toMatch(/^https:\/\/wa\.me\/21698196619\?text=/);
+    expect(url).toMatch(/^https:\/\/wa\.me\/21629061059\?text=/);
     expect(decodeURIComponent(url!.split("text=")[1]!)).toContain(product.title);
   });
 });

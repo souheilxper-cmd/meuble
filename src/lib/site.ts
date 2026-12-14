@@ -5,10 +5,10 @@
 export const SHOP = {
   name: "BS Meuble",
   tagline: "Mobilier moderne",
-  phoneDisplay: "+216 98 196 619",
-  phone: "+21698196619",
+  phoneDisplay: "+216 29 061 059",
+  phone: "+21629061059",
   /** Numéro WhatsApp de la boutique (ex. "+216 20 000 000"). Vide = boutons masqués. */
-  whatsapp: "+216 98 196 619",
+  whatsapp: "+216 29 061 059",
   email: "souheilxper@gmail.com",
   /** Zone desservie (affichée à la place d'une adresse d'atelier). */
   area: "Livraison & installation partout en Tunisie",
