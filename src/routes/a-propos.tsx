@@ -77,14 +77,6 @@ function AboutPage() {
               <strong className="font-display text-4xl">12+</strong>
               <p className="mt-1 text-[9px] text-muted-foreground">années d'expérience</p>
             </div>
-            <div>
-              <strong className="font-display text-4xl">350</strong>
-              <p className="mt-1 text-[9px] text-muted-foreground">projets livrés</p>
-            </div>
-            <div>
-              <strong className="font-display text-4xl">5 ans</strong>
-              <p className="mt-1 text-[9px] text-muted-foreground">de garantie</p>
-            </div>
           </div>
         </div>
       </section>

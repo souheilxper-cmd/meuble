@@ -10,9 +10,9 @@ import {
   MessageCircle,
   PencilRuler,
   Ruler,
-  ShieldCheck,
   ShoppingBag,
   Sparkles,
+  Truck,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -448,7 +448,7 @@ export function ProductDetails({
                   </>
                 )}
                 <p className="mt-5 flex items-center justify-center gap-2 text-[10px] text-muted-foreground">
-                  <ShieldCheck className="h-3.5 w-3.5" /> Garantie 5 ans · Livraison et installation
+                  <Truck className="h-3.5 w-3.5" /> Livraison et installation
                 </p>
               </>
             )}

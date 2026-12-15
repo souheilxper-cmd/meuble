@@ -1,4 +1,4 @@
-import { ArrowUpRight, Clock3, Mail, MapPin, Phone, ShieldCheck, Truck } from "lucide-react";
+import { ArrowUpRight, Clock3, Mail, MapPin, Phone, Truck } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { Logo } from "./logo";
 import { FacebookIcon, InstagramIcon } from "@/components/icons/social-icons";
@@ -181,9 +181,6 @@ export function Footer() {
           <p className="flex flex-wrap items-center gap-x-4 gap-y-1">
             <span className="flex items-center gap-1.5">
               <Truck className="h-3.5 w-3.5" /> Paiement à la livraison
-            </span>
-            <span className="flex items-center gap-1.5">
-              <ShieldCheck className="h-3.5 w-3.5" /> Garantie 5 ans
             </span>
           </p>
         </div>

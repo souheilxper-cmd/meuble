@@ -9,7 +9,6 @@ import {
   HeartHandshake,
   MoveRight,
   ShieldCheck,
-  Star,
   Truck,
 } from "lucide-react";
 import { StorefrontShell } from "@/components/storefront/storefront-shell";
@@ -99,31 +98,6 @@ function HomePage() {
                 Nos réalisations <ArrowUpRight className="h-4 w-4" />
               </Link>
             </div>
-            <div className="mt-9 flex items-center gap-4">
-              <div className="flex -space-x-2">
-                {["IN", "AM", "SY"].map((initials, index) => (
-                  <span
-                    key={initials}
-                    className={`grid h-9 w-9 place-items-center rounded-full border-2 border-background text-[8px] font-extrabold ${index === 1 ? "bg-sand text-espresso" : "bg-espresso text-espresso-foreground"}`}
-                  >
-                    {initials}
-                  </span>
-                ))}
-              </div>
-              <div>
-                <div className="flex items-center gap-1">
-                  <strong className="text-xs">350+ intérieurs</strong>
-                  <span className="flex text-primary">
-                    {[1, 2, 3, 4, 5].map((star) => (
-                      <Star key={star} className="h-2.5 w-2.5 fill-current" />
-                    ))}
-                  </span>
-                </div>
-                <p className="mt-1 text-[9px] text-muted-foreground">
-                  imaginés et installés avec soin
-                </p>
-              </div>
-            </div>
           </div>
           <div className="hero-enter-delay relative min-h-[470px] overflow-hidden sm:min-h-[570px] lg:min-h-full">
             <img
@@ -165,7 +139,7 @@ function HomePage() {
             )}
             <div className="glass-panel absolute bottom-36 right-5 hidden items-center gap-2.5 rounded-full px-4 py-3 text-espresso shadow-float sm:flex lg:bottom-auto lg:right-6 lg:top-28">
               <ShieldCheck className="h-4 w-4 text-primary" />
-              <span className="text-[9px] font-extrabold">Sur mesure & garanti 5 ans</span>
+              <span className="text-[9px] font-extrabold">Sur mesure</span>
             </div>
           </div>
         </div>
